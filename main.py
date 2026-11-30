@@ -1,5 +1,7 @@
 """Linha de comando do assistente de e-commerce da Loja Aurora.
 
+Usa o Ollama (grátis, local) por padrão; para usar a OpenAI, defina PROVEDOR_LLM=openai no .env.
+
 Exemplos:
     python main.py vitrine AUR-003
     python main.py chat
@@ -135,8 +137,9 @@ def criar_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = criar_parser().parse_args()
-    if not config.chave_configurada():
-        sys.exit("OPENAI_API_KEY não encontrada. Copie o arquivo .env.example para .env e preencha sua chave.")
+    erro = config.verificar_configuracao()
+    if erro:
+        sys.exit(erro)
     if args.debug:
         from langchain_core.globals import set_debug
 

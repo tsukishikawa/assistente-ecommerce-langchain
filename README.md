@@ -4,10 +4,14 @@
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![LangChain](https://img.shields.io/badge/LangChain-1.x-1C3C3C)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x-1C3C3C)
+![Ollama](https://img.shields.io/badge/Ollama-local-000000)
 
 Assistente de IA para a **Loja Aurora**, uma loja online fictícia de eletrônicos e itens para escritório.
 O projeto passa, em cinco etapas, pelos principais recursos do LangChain e do LangGraph: cadeias,
 saída estruturada, memória, RAG, roteamento e agentes com ferramentas.
+
+Roda **de graça no seu computador** com o [Ollama](https://ollama.com) (padrão) ou com a API da OpenAI,
+trocando só uma variável de ambiente.
 
 > Inspirado no curso [LangChain e Python: criando ferramentas com a LLM OpenAI](https://github.com/alura-cursos/4741-LangChain-e-Python-criando-ferramentas-com-a-LLM-OpenAI),
 > da Alura. Aqui o tema é outro, o código foi atualizado para o LangChain 1.x e o projeto ganhou um agente
@@ -52,8 +56,8 @@ mais recentes. Use `python main.py chat --demo` para ver uma conversa de exemplo
 
 ### 3. RAG nas políticas da loja
 
-As políticas em Markdown são divididas por seção (`MarkdownHeaderTextSplitter`), indexadas com embeddings da
-OpenAI em um `InMemoryVectorStore` e consultadas a cada pergunta. O modelo responde **só** com base nos trechos
+As políticas em Markdown são divididas por seção (`MarkdownHeaderTextSplitter`), indexadas com embeddings
+(`bge-m3`, multilíngue, no Ollama) em um `InMemoryVectorStore` e consultadas a cada pergunta. O modelo responde **só** com base nos trechos
 recuperados e indica o arquivo de origem.
 
 ```bash
@@ -96,7 +100,7 @@ A saída lista as ferramentas usadas (por exemplo, `🔧 calcular_frete(cep='013
 
 ## Como executar
 
-Requisitos: Python 3.12 ou superior e uma [chave de API da OpenAI](https://platform.openai.com/api-keys).
+Requisito: Python 3.12 ou superior.
 
 ```bash
 # 1. Clone o repositório
@@ -110,15 +114,34 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 # 3. Instale as dependências
 pip install -r requirements.txt
 
-# 4. Configure a chave da OpenAI
-cp .env.example .env             # depois edite o .env com a sua chave
+# 4. Crie o arquivo de configuração
+cp .env.example .env
 ```
 
-Depois é só rodar qualquer etapa (`python main.py --help` lista todas). Cada comando já tem uma pergunta de
-exemplo, então `python main.py rag` funciona mesmo sem argumentos. Para ver cada passo das cadeias, use
-`python main.py --debug <comando>`.
+### Opção A: Ollama (grátis, roda no seu computador)
 
-O modelo padrão é o `gpt-4.1-mini`. Para usar outro, defina `OPENAI_MODEL` no `.env`.
+Instale o [Ollama](https://ollama.com/download) e baixe os modelos (uns 6,5 GB no total):
+
+```bash
+ollama pull qwen3:8b    # modelo de chat, com suporte a ferramentas
+ollama pull bge-m3      # embeddings multilíngues, usados no RAG
+```
+
+Com o Ollama aberto, não precisa de mais nada: `ollama` já é o provedor padrão. Os modelos de 8 bilhões de
+parâmetros rodam bem com 16 GB de memória. Em máquinas mais modestas, use `MODELO_CHAT="qwen3:4b"` no `.env`.
+
+### Opção B: OpenAI (paga por uso)
+
+No `.env`, defina `PROVEDOR_LLM="openai"` e preencha `OPENAI_API_KEY` com uma
+[chave de API](https://platform.openai.com/api-keys). Os modelos padrão são `gpt-4.1-mini` e
+`text-embedding-3-small`.
+
+### Rodando
+
+Qualquer etapa roda com `python main.py <comando>` (`python main.py --help` lista todos). Cada comando já tem
+uma pergunta de exemplo, então `python main.py rag` funciona mesmo sem argumentos. Para ver cada passo das
+cadeias, use `python main.py --debug <comando>`. Se faltar alguma coisa (Ollama desligado, modelo não baixado,
+chave ausente), o programa avisa o que fazer.
 
 ## Testes
 
@@ -126,7 +149,7 @@ O modelo padrão é o `gpt-4.1-mini`. Para usar outro, defina `OPENAI_MODEL` no 
 pytest
 ```
 
-Os testes não chamam a API da OpenAI. Eles usam um modelo falso ([`tests/falsos.py`](tests/falsos.py)) que
+Os testes não chamam nenhum modelo de verdade, nem do Ollama nem da OpenAI. Eles usam um modelo falso ([`tests/falsos.py`](tests/falsos.py)) que
 devolve respostas pré-definidas, inclusive chamadas de ferramentas. Com ele é possível verificar o fluxo das
 cadeias, a memória entre sessões, o RAG, as rotas do grafo e o laço do agente, sem custo. Os testes rodam a
 cada push no GitHub Actions.
@@ -136,7 +159,7 @@ cada push no GitHub Actions.
 ```
 ├── main.py                  # linha de comando
 ├── assistente/
-│   ├── config.py            # modelo, embeddings e caminhos
+│   ├── config.py            # provedor (Ollama/OpenAI), modelo, embeddings e caminhos
 │   ├── catalogo.py          # leitura do catálogo
 │   ├── vitrine.py           # 1. cadeias e saída estruturada
 │   ├── chat.py              # 2. memória
@@ -155,6 +178,7 @@ cada push no GitHub Actions.
 | No curso | Neste projeto |
 |---|---|
 | LangChain 0.3 | LangChain 1.x e LangGraph 1.x |
+| Só OpenAI | Ollama (grátis, local) ou OpenAI, com `init_chat_model` e `init_embeddings` |
 | `JsonOutputParser` com instruções de formato no prompt | `with_structured_output` com modelos Pydantic |
 | Memória com `RunnableWithMessageHistory` | Checkpointer do LangGraph, já que o `RunnableWithMessageHistory` foi descontinuado no langchain-core 1.3.3 |
 | FAISS via `langchain-community` | `InMemoryVectorStore` do `langchain-core`, porque o `langchain-community` está sendo descontinuado |

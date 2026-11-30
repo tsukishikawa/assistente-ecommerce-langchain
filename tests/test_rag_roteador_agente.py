@@ -46,7 +46,9 @@ class TestRoteador:
 
         assert resultado["destino"] == "vendas"
         assert resultado["resposta"] == "Recomendo a cadeira Postura Pro."
-        assert "AUR-007" in modelo.recebidas[1][0].text  # catálogo no prompt de sistema
+        prompt_sistema = modelo.recebidas[1][0].text
+        assert "AUR-007" in prompt_sistema  # catálogo no prompt de sistema
+        assert "AUR-011" not in prompt_sistema  # produto esgotado fica de fora
 
     def test_rota_de_suporte_usa_rag_e_devolve_fontes(self, retriever):
         modelo = ModeloFalso(chamada_de_ferramenta("Rota", destino="suporte"), "O prazo é de 7 dias. [trocas_e_devolucoes.md]")

@@ -31,8 +31,20 @@ class FichaProduto(BaseModel):
 
 PROMPT_FICHA = ChatPromptTemplate.from_messages(
     [
-        ("system", f"Você é especialista em marketing de produtos da {NOME_LOJA}, um e-commerce brasileiro."),
-        ("human", "Monte a ficha de marketing deste produto. Use apenas as informações fornecidas.\n\n{produto}"),
+        (
+            "system",
+            f"Você é especialista em marketing de produtos da {NOME_LOJA}, um e-commerce brasileiro. "
+            "Não inclua o código do produto (SKU) nos textos.",
+        ),
+        (
+            "human",
+            "Monte a ficha de marketing deste produto, usando apenas as informações fornecidas:\n"
+            "- titulo_seo: título para buscadores com até 70 caracteres;\n"
+            "- publico_alvo: quem mais se beneficia do produto, em uma frase;\n"
+            "- beneficios: de 3 a 5 benefícios concretos, em frases curtas;\n"
+            "- palavras_chave: de 3 a 6 termos que um cliente digitaria na busca.\n\n"
+            "Produto:\n{produto}",
+        ),
     ]
 )
 
@@ -41,7 +53,7 @@ PROMPT_DESCRICAO = ChatPromptTemplate.from_messages(
         (
             "system",
             f"Você é redator(a) da {NOME_LOJA}. Escreva em português do Brasil, com tom próximo e direto, "
-            "sem exageros e sem inventar especificações.",
+            "sem exageros, sem inventar especificações e sem citar o código do produto (SKU).",
         ),
         (
             "human",
@@ -97,4 +109,5 @@ def gerar_conteudo(sku: str, modelo: BaseChatModel) -> dict:
     produto = buscar_por_sku(sku)
     if produto is None:
         raise ValueError(f"SKU '{sku}' não encontrado no catálogo.")
-    return criar_cadeia_vitrine(modelo).invoke({"produto": produto.como_texto()})
+    # O estoque fica de fora: ele muda o tempo todo e não deve aparecer em textos de marketing.
+    return criar_cadeia_vitrine(modelo).invoke({"produto": produto.como_texto(incluir_estoque=False)})

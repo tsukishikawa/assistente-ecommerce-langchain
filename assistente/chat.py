@@ -17,14 +17,17 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from assistente.catalogo import carregar_catalogo
 from assistente.config import NOME_LOJA
 
 MAXIMO_MENSAGENS_NO_CONTEXTO = 20
 
 PROMPT_SISTEMA = (
     f"Você é a Lia, atendente virtual da {NOME_LOJA}, um e-commerce de eletrônicos, acessórios e itens "
-    "para casa e escritório. Na primeira resposta, apresente-se pelo nome. Seja cordial e objetiva, "
-    "responda em português do Brasil e lembre-se do que o cliente já disse na conversa."
+    "para casa e escritório. Apresente-se pelo nome só na primeira resposta da conversa; depois disso, "
+    "não repita a apresentação. Seja cordial e objetiva, responda em português do Brasil e use o que o "
+    "cliente já contou na conversa. Quando fizer sentido, sugira produtos da lista abaixo, sem inventar "
+    "outros.\n\nProdutos disponíveis:\n{catalogo}"
 )
 
 PROMPT_CHAT = ChatPromptTemplate.from_messages(
@@ -36,7 +39,9 @@ PROMPT_CHAT = ChatPromptTemplate.from_messages(
 
 
 def criar_chat(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
-    cadeia = PROMPT_CHAT | modelo
+    cadeia = PROMPT_CHAT.partial(
+        catalogo="\n\n".join(p.como_texto(incluir_estoque=False) for p in carregar_catalogo() if p.disponivel)
+    ) | modelo
 
     def atender(estado: MessagesState) -> dict:
         historico = trim_messages(

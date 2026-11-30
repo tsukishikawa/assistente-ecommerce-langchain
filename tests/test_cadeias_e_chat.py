@@ -34,6 +34,7 @@ class TestVitrine:
 
         prompt_ficha, prompt_descricao, prompt_post = (msgs[-1].text for msgs in modelo.recebidas)
         assert "Fone Bluetooth Pulse ANC" in prompt_ficha
+        assert "estoque" not in prompt_ficha  # estoque muda; não deve ir para textos de marketing
         assert "30 horas de bateria" in prompt_descricao  # benefício vindo da ficha
         assert "Descrição da página." in prompt_post
 
@@ -65,7 +66,10 @@ class TestChat:
         segunda_chamada = [m.text for m in modelo.recebidas[1]]
         assert "Mensagem da cliente A" not in segunda_chamada
 
-    def test_envia_o_prompt_de_sistema(self):
+    def test_prompt_de_sistema_tem_persona_e_produtos_disponiveis(self):
         modelo = ModeloFalso("Oi!")
         conversar(criar_chat(modelo), "Oi", sessao="x")
-        assert "Lia" in modelo.recebidas[0][0].text
+        prompt_sistema = modelo.recebidas[0][0].text
+        assert "Lia" in prompt_sistema
+        assert "Hub USB-C 7 em 1 Conecta" in prompt_sistema
+        assert "Suporte para Notebook Elevo" not in prompt_sistema  # esgotado

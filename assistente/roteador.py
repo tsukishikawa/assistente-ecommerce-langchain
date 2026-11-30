@@ -43,9 +43,26 @@ class Estado(TypedDict, total=False):
     fontes: list[str]
 
 
+# As regras ficam no prompt, e não só na descrição do schema: em alguns provedores (como o Ollama), a saída
+# estruturada apenas restringe o formato do JSON, e o modelo não chega a ler as descrições dos campos.
 PROMPT_ROTEADOR = ChatPromptTemplate.from_messages(
     [
-        ("system", f"Você faz a triagem das mensagens de clientes da {NOME_LOJA}."),
+        (
+            "system",
+            f"Você faz a triagem das mensagens de clientes da {NOME_LOJA}, um e-commerce de eletrônicos, "
+            "acessórios e itens para casa e escritório. Classifique a mensagem em um destino:\n"
+            "- vendas: o cliente quer sugestão, recomendação ou comparação de produtos, ou descreve uma "
+            "necessidade que um produto resolve.\n"
+            "- suporte: o cliente tem dúvida sobre frete, entrega, troca, devolução, garantia, pagamento, "
+            "cupons ou um pedido já feito.\n"
+            "- outro: a mensagem não tem relação com a loja.\n\n"
+            "Exemplos:\n"
+            '"Qual fone vocês indicam para academia?" -> vendas\n'
+            '"Trabalho sentado o dia todo e minhas costas doem, o que pode ajudar?" -> vendas\n'
+            '"Quanto tempo demora a entrega para Recife?" -> suporte\n'
+            '"Meu produto veio com defeito, como troco?" -> suporte\n'
+            '"Me conta uma piada" -> outro',
+        ),
         ("human", "{pergunta}"),
     ]
 )
@@ -56,7 +73,7 @@ PROMPT_VENDAS = ChatPromptTemplate.from_messages(
             "system",
             f"Você é o Theo, consultor de vendas da {NOME_LOJA}. Apresente-se pelo nome. Recomende no máximo "
             "três produtos, apenas do catálogo abaixo, explicando por que cada um combina com o cliente. "
-            "Não recomende produtos esgotados.\n\nCatálogo:\n{catalogo}",
+            "Se nenhum produto atender ao pedido, diga isso com sinceridade.\n\nCatálogo:\n{catalogo}",
         ),
         ("human", "{pergunta}"),
     ]
@@ -72,7 +89,8 @@ def criar_roteador(modelo: BaseChatModel, retriever: BaseRetriever) -> CompiledS
     classificador = PROMPT_ROTEADOR | modelo.with_structured_output(Rota)
     cadeia_vendas = PROMPT_VENDAS | modelo | StrOutputParser()
     cadeia_suporte = criar_cadeia_rag(modelo, retriever)
-    catalogo = "\n\n".join(p.como_texto() for p in carregar_catalogo())
+    # Produtos esgotados nem entram no prompt: é mais garantido do que pedir ao modelo para ignorá-los.
+    catalogo = "\n\n".join(p.como_texto() for p in carregar_catalogo() if p.disponivel)
 
     def classificar(estado: Estado) -> dict:
         rota = classificador.invoke({"pergunta": estado["pergunta"]})

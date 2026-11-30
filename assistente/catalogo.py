@@ -25,13 +25,12 @@ class Produto:
     def como_dict(self) -> dict:
         return asdict(self)
 
-    def como_texto(self) -> str:
+    def como_texto(self, incluir_estoque: bool = True) -> str:
         """Resumo do produto para colocar dentro de um prompt."""
-        situacao = f"{self.estoque} em estoque" if self.disponivel else "esgotado"
-        return (
-            f"{self.nome} ({self.sku}) | categoria: {self.categoria} | "
-            f"preço: {formatar_reais(self.preco)} | {situacao}\n{self.descricao}"
-        )
+        texto = f"{self.nome} ({self.sku}) | categoria: {self.categoria} | preço: {formatar_reais(self.preco)}"
+        if incluir_estoque:
+            texto += f" | {self.estoque} em estoque" if self.disponivel else " | esgotado"
+        return f"{texto}\n{self.descricao}"
 
 
 @lru_cache

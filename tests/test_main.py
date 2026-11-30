@@ -9,14 +9,15 @@ from tests.falsos import ModeloFalso, chamada_de_ferramenta
 
 
 def rodar(monkeypatch, argumentos: list[str], *respostas) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "chave-falsa")
+    monkeypatch.setattr(config, "verificar_configuracao", lambda: None)
     monkeypatch.setattr(config, "criar_modelo", lambda **_: ModeloFalso(*respostas))
     monkeypatch.setattr(config, "criar_embeddings", lambda: DeterministicFakeEmbedding(size=64))
     monkeypatch.setattr("sys.argv", ["main.py", *argumentos])
     main.main()
 
 
-def test_sem_chave_encerra_com_mensagem(monkeypatch):
+def test_configuracao_incompleta_encerra_com_mensagem(monkeypatch):
+    monkeypatch.setenv("PROVEDOR_LLM", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr("sys.argv", ["main.py", "rag"])
     with pytest.raises(SystemExit, match="OPENAI_API_KEY"):
