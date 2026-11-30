@@ -1,0 +1,8 @@
+langchain==1.5.2
+langchain-core==1.8.5
+langchain-openai==1.8.5
+langchain-text-splitters==1.2.0
+langgraph==1.2.24
+numpy==2.5.5
+python-dotenv==1.2.4
+pytest==9.2.0

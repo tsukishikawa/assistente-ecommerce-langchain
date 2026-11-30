@@ -1,0 +1,110 @@
+[
+  {
+    "sku": "AUR-001",
+    "nome": "Fone Bluetooth Pulse ANC",
+    "categoria": "Áudio",
+    "preco": 349.90,
+    "estoque": 12,
+    "peso_kg": 0.3,
+    "descricao": "Fone over-ear com cancelamento ativo de ruído, 30 horas de bateria e microfone para chamadas."
+  },
+  {
+    "sku": "AUR-002",
+    "nome": "Caixa de Som Portátil Breeze",
+    "categoria": "Áudio",
+    "preco": 229.90,
+    "estoque": 0,
+    "peso_kg": 0.6,
+    "descricao": "Caixa de som à prova d'água (IPX7), 12 horas de bateria e pareamento estéreo com outra unidade."
+  },
+  {
+    "sku": "AUR-003",
+    "nome": "Teclado Mecânico Vetor TKL",
+    "categoria": "Periféricos",
+    "preco": 419.00,
+    "estoque": 7,
+    "peso_kg": 0.9,
+    "descricao": "Teclado mecânico compacto sem teclado numérico, switches marrons, iluminação RGB e cabo USB-C."
+  },
+  {
+    "sku": "AUR-004",
+    "nome": "Mouse sem Fio Orbit",
+    "categoria": "Periféricos",
+    "preco": 129.90,
+    "estoque": 25,
+    "peso_kg": 0.1,
+    "descricao": "Mouse sem fio silencioso, 4000 DPI, conexão Bluetooth ou receptor USB e bateria recarregável."
+  },
+  {
+    "sku": "AUR-005",
+    "nome": "Monitor 27\" Horizonte QHD",
+    "categoria": "Monitores",
+    "preco": 1899.00,
+    "estoque": 4,
+    "peso_kg": 6.5,
+    "descricao": "Monitor IPS de 27 polegadas, resolução 2560x1440, 144 Hz, ajuste de altura e entrada USB-C."
+  },
+  {
+    "sku": "AUR-006",
+    "nome": "Webcam Full HD Foco",
+    "categoria": "Periféricos",
+    "preco": 249.90,
+    "estoque": 9,
+    "peso_kg": 0.2,
+    "descricao": "Webcam 1080p a 60 fps com foco automático, dois microfones e tampa de privacidade."
+  },
+  {
+    "sku": "AUR-007",
+    "nome": "Cadeira Ergonômica Postura Pro",
+    "categoria": "Escritório",
+    "preco": 1299.00,
+    "estoque": 3,
+    "peso_kg": 18.0,
+    "descricao": "Cadeira com apoio lombar ajustável, braços 4D, encosto em tela respirável e reclinação até 135°."
+  },
+  {
+    "sku": "AUR-008",
+    "nome": "Luminária de Mesa LED Lume",
+    "categoria": "Casa",
+    "preco": 159.90,
+    "estoque": 15,
+    "peso_kg": 1.1,
+    "descricao": "Luminária LED com 5 temperaturas de cor, braço articulado e carregador sem fio na base."
+  },
+  {
+    "sku": "AUR-009",
+    "nome": "Smartwatch Ritmo 2",
+    "categoria": "Vestíveis",
+    "preco": 799.00,
+    "estoque": 6,
+    "peso_kg": 0.15,
+    "descricao": "Relógio inteligente com GPS, monitor cardíaco, tela AMOLED e até 7 dias de bateria."
+  },
+  {
+    "sku": "AUR-010",
+    "nome": "Carregador Turbo 65W Volt",
+    "categoria": "Acessórios",
+    "preco": 189.90,
+    "estoque": 30,
+    "peso_kg": 0.25,
+    "descricao": "Carregador GaN com duas portas USB-C e uma USB-A, compatível com notebooks e celulares."
+  },
+  {
+    "sku": "AUR-011",
+    "nome": "Suporte para Notebook Elevo",
+    "categoria": "Escritório",
+    "preco": 139.90,
+    "estoque": 0,
+    "peso_kg": 1.4,
+    "descricao": "Suporte de alumínio com 6 níveis de altura, dobrável, para notebooks de até 17 polegadas."
+  },
+  {
+    "sku": "AUR-012",
+    "nome": "Hub USB-C 7 em 1 Conecta",
+    "categoria": "Acessórios",
+    "preco": 279.90,
+    "estoque": 11,
+    "peso_kg": 0.12,
+    "descricao": "Hub com HDMI 4K, três portas USB-A, leitor de cartões SD/microSD e carregamento de 100 W."
+  }
+]
