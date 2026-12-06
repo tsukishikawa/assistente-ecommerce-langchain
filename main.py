@@ -8,6 +8,8 @@ Exemplos:
     python main.py rag "Meu fone foi roubado, tenho cobertura?"
     python main.py roteador "Quero um presente para quem trabalha em home office"
     python main.py agente "Quanto fica o mouse sem fio com frete para o CEP 01310-100?"
+    python main.py prompts          # valida dados/prompts/ e lista assistentes e regras
+    python main.py prompts agente   # mostra o prompt final de um assistente
 """
 
 import argparse
@@ -108,7 +110,15 @@ def executar_agente(args: argparse.Namespace) -> None:
     print(resposta)
 
 
+def executar_prompts(args: argparse.Namespace) -> None:
+    from assistente.prompts import carregar_prompts, descrever
+
+    print(descrever(carregar_prompts(), args.assistente))
+
+
 def criar_parser() -> argparse.ArgumentParser:
+    from assistente.prompts import CONTRATOS
+
     parser = argparse.ArgumentParser(description="Assistente de e-commerce da Loja Aurora com LangChain.")
     parser.add_argument("--debug", action="store_true", help="mostra cada passo das cadeias (set_debug)")
     comandos = parser.add_subparsers(dest="comando", required=True)
@@ -135,19 +145,30 @@ def criar_parser() -> argparse.ArgumentParser:
     agente.add_argument("pergunta", nargs="?", default=EXEMPLO_AGENTE)
     agente.set_defaults(funcao=executar_agente)
 
+    prompts = comandos.add_parser("prompts", help="valida os prompts de dados/prompts/ e mostra as regras de cada um")
+    prompts.add_argument("assistente", nargs="?", choices=list(CONTRATOS), help="mostra o prompt final deste assistente")
+    # Só lê arquivos: não precisa do Ollama nem da chave da OpenAI.
+    prompts.set_defaults(funcao=executar_prompts, precisa_modelo=False)
+
     return parser
 
 
 def main() -> None:
+    from assistente.prompts import ErroPrompts
+
     args = criar_parser().parse_args()
-    erro = config.verificar_configuracao()
-    if erro:
-        sys.exit(erro)
+    if getattr(args, "precisa_modelo", True):
+        erro = config.verificar_configuracao()
+        if erro:
+            sys.exit(erro)
     if args.debug:
         from langchain_core.globals import set_debug
 
         set_debug(True)
-    args.funcao(args)
+    try:
+        args.funcao(args)
+    except ErroPrompts as erro:
+        sys.exit(str(erro))
 
 
 if __name__ == "__main__":

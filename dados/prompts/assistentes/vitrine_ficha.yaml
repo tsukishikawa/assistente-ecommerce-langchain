@@ -1,0 +1,18 @@
+# Vitrine, passo 1 de 3: ficha de marketing com saída estruturada (etapa 1, assistente/vitrine.py).
+# Variáveis: {loja}, {segmento} · {regras} (aplica_em: vitrine_ficha) · {produto} (dados do produto, sem estoque)
+# Os nomes dos campos (titulo_seo, publico_alvo...) precisam bater com a classe FichaProduto.
+descricao: Gera a ficha de marketing (título SEO, público-alvo, benefícios e palavras-chave).
+comando: python main.py vitrine AUR-003
+sistema: |-
+  Você é especialista em marketing de produtos da {loja}, um e-commerce brasileiro. Siga estas regras:
+
+  {regras}
+humano: |-
+  Monte a ficha de marketing deste produto:
+  - titulo_seo: título para buscadores com até 70 caracteres;
+  - publico_alvo: quem mais se beneficia do produto, em uma frase;
+  - beneficios: de 3 a 5 benefícios concretos, em frases curtas;
+  - palavras_chave: de 3 a 6 termos que um cliente digitaria na busca.
+
+  Produto:
+  {produto}

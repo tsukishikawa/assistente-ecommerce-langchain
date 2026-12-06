@@ -24,8 +24,8 @@ RAIZ_PROJETO = Path(__file__).resolve().parent.parent
 PASTA_DADOS = RAIZ_PROJETO / "dados"
 CAMINHO_CATALOGO = PASTA_DADOS / "catalogo.json"
 PASTA_POLITICAS = PASTA_DADOS / "politicas"
-
-NOME_LOJA = "Loja Aurora"
+# Opcional: aponte PASTA_PROMPTS para outra pasta para testar uma versão alternativa dos prompts.
+PASTA_PROMPTS = Path(os.getenv("PASTA_PROMPTS") or PASTA_DADOS / "prompts")
 
 # provedor: (modelo de chat padrão, modelo de embeddings padrão)
 MODELOS_PADRAO = {
@@ -52,6 +52,15 @@ def criar_modelo(temperatura: float = 0.5) -> BaseChatModel:
         # Desliga o modo de raciocínio (thinking) de modelos como o Qwen3: as respostas saem bem mais rápido.
         extras["reasoning"] = False
     return init_chat_model(nome_modelo_chat(), model_provider=provedor(), temperature=temperatura, **extras)
+
+
+def __getattr__(nome: str):
+    # O nome da loja mora em dados/prompts/loja.yaml. config.NOME_LOJA continua funcionando, lido de lá.
+    if nome == "NOME_LOJA":
+        from assistente.prompts import carregar_prompts
+
+        return carregar_prompts().loja.nome
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 
 def criar_embeddings() -> Embeddings:

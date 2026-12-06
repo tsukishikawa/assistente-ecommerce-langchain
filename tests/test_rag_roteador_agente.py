@@ -3,8 +3,10 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.messages import ToolMessage
 
 from assistente.agente import criar_agente, montar_prompt, perguntar_ao_agente
+from assistente.ferramentas import FERRAMENTAS
+from assistente.prompts import carregar_prompts
 from assistente.rag import carregar_politicas, criar_cadeia_rag, criar_retriever, dividir_em_trechos
-from assistente.roteador import RESPOSTA_FORA_DO_ESCOPO, criar_roteador
+from assistente.roteador import criar_roteador
 from tests.falsos import ModeloFalso, chamada_de_ferramenta
 
 
@@ -66,7 +68,7 @@ class TestRoteador:
 
         resultado = criar_roteador(modelo, retriever).invoke({"pergunta": "Quem ganhou o jogo ontem?"})
 
-        assert resultado["resposta"] == RESPOSTA_FORA_DO_ESCOPO
+        assert resultado["resposta"] == carregar_prompts().resposta_fixa("roteador", "fora_do_escopo")
         assert len(modelo.recebidas) == 1
 
 
@@ -124,5 +126,6 @@ class TestAgente:
         assert "consultar_politicas" in modelo.recebidas[0][0].text  # regra no prompt de sistema
 
     def test_sem_retriever_o_prompt_nao_cita_consultar_politicas(self):
-        assert "consultar_politicas" not in montar_prompt(com_politicas=False)
-        assert "consultar_politicas" in montar_prompt(com_politicas=True)
+        sem_politicas = [f.name for f in FERRAMENTAS]
+        assert "consultar_politicas" not in montar_prompt(sem_politicas)
+        assert "consultar_politicas" in montar_prompt([*sem_politicas, "consultar_politicas"])

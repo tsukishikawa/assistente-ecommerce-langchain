@@ -1,0 +1,147 @@
+# Regras de comportamento dos assistentes da loja.
+#
+# Cada regra responde a duas perguntas:
+#   1. EM QUAL PROMPT ela entra?          aplica_em + ferramentas + ativa (o código decide antes de chamar o modelo)
+#   2. QUANDO o modelo deve aplicá-la?    quando (vira "Quando <gatilho>: <ação>" no prompt)
+#
+# Campos:
+#   id           identificador único, com letras minúsculas, números e hífens
+#   quando       o gatilho, escrito para completar a frase "Quando ...". Use "sempre" para regras permanentes.
+#   faca         o que fazer quando o gatilho acontecer
+#   nunca        o que não fazer (vira "Nunca ..." no prompt). É preciso preencher faca, nunca ou os dois.
+#   exemplos     opcional: pares cliente/acao que mostram o gatilho na prática (ajudam muito modelos pequenos)
+#   aplica_em    assistentes que recebem a regra (nomes dos arquivos em assistentes/)
+#   ferramentas  opcional: a regra só entra se o assistente tiver TODAS estas ferramentas
+#   ativa        opcional: false tira a regra de todos os prompts sem apagá-la (padrão: true)
+#
+# A ordem deste arquivo é a ordem das regras no prompt.
+# Depois de editar, rode `python main.py prompts` para validar e `python main.py prompts <assistente>` para ver o
+# prompt final.
+
+regras:
+  # ── Agente de compras (python main.py agente) ────────────────────────────────────────────────────
+
+  - id: valores-so-de-ferramentas
+    quando: sempre
+    faca: Preço, estoque, desconto, frete e prazo só podem vir do resultado de uma ferramenta.
+    nunca: calcule nem estime esses valores por conta própria.
+    aplica_em: [agente]
+
+  - id: sku-da-lista
+    quando: sempre
+    faca: Pegue o SKU de cada produto na lista de produtos abaixo.
+    nunca: invente um SKU.
+    aplica_em: [agente]
+
+  - id: buscar-produto
+    quando: não souber qual produto o cliente quer, ou ele pedir por faixa de preço ou categoria
+    faca: use buscar_produtos.
+    aplica_em: [agente]
+    ferramentas: [buscar_produtos]
+
+  - id: carrinho-varios-produtos
+    quando: o pedido tiver mais de um produto, ou o cliente quiser o total a pagar
+    faca: use montar_carrinho com todos os itens de uma vez (e com o CEP e o cupom, se houver).
+    nunca: calcule produto por produto.
+    aplica_em: [agente]
+    ferramentas: [montar_carrinho]
+
+  - id: cupom-produto-unico
+    quando: o pedido tiver um único produto e o cliente informar um cupom
+    faca: chame aplicar_cupom.
+    aplica_em: [agente]
+    ferramentas: [aplicar_cupom]
+
+  - id: frete-produto-unico
+    quando: o pedido tiver um único produto e o cliente informar um CEP
+    faca: chame calcular_frete (passe também o cupom, se houver).
+    aplica_em: [agente]
+    ferramentas: [calcular_frete]
+
+  - id: consultar-politicas
+    quando: o cliente perguntar sobre trocas, devoluções, garantia, formas de pagamento, entrega ou atendimento
+    faca: >-
+      chame consultar_politicas, use só o que a ferramenta devolver e cite entre colchetes o arquivo que aparece
+      no resultado, por exemplo [garantia.md]. Uma mensagem pode misturar cálculo e regra, e aí as duas
+      ferramentas são necessárias.
+    nunca: responda sobre essas regras de memória.
+    exemplos:
+      - cliente: Quanto fica o mouse para o CEP 01310-100? Posso devolver se não gostar?
+        acao: calcular_frete e consultar_politicas
+    aplica_em: [agente]
+    ferramentas: [consultar_politicas]
+
+  # Fica por último de propósito: é a checagem antes de responder.
+  - id: conferir-antes-de-responder
+    quando: for escrever a resposta final
+    faca: confira se cada pergunta do cliente teve a sua ferramenta chamada. Se faltar alguma, chame-a primeiro.
+    aplica_em: [agente]
+
+  # ── Atendente com memória (python main.py chat) ──────────────────────────────────────────────────
+
+  - id: apresentacao-unica
+    quando: for a primeira resposta da conversa
+    faca: apresente-se pelo nome.
+    nunca: repita a apresentação nas respostas seguintes.
+    aplica_em: [chat]
+
+  - id: usar-historico
+    quando: sempre
+    faca: use o que o cliente já contou na conversa.
+    aplica_em: [chat]
+
+  - id: sugerir-produtos
+    quando: o cliente descrever uma necessidade ou um problema que um produto da lista resolve
+    faca: sugira esse produto pelo nome, explicando em uma frase como ele ajuda.
+    nunca: ofereça só uma ajuda genérica ("posso sugerir alguns produtos") quando já existe um produto que resolve.
+    aplica_em: [chat]
+
+  # ── Compartilhada entre a atendente e o consultor de vendas ──────────────────────────────────────
+
+  - id: produtos-so-do-catalogo
+    quando: for sugerir ou recomendar produtos
+    faca: escolha apenas entre os produtos da lista abaixo.
+    nunca: invente produtos que não estão na lista.
+    aplica_em: [chat, vendas]
+
+  # ── Consultor de vendas (rota "vendas" do roteador) ──────────────────────────────────────────────
+
+  - id: recomendar-ate-tres
+    quando: o cliente pedir uma recomendação ou descrever uma necessidade
+    faca: recomende no máximo três produtos, explicando por que cada um combina com ele.
+    aplica_em: [vendas]
+
+  - id: sem-produto-adequado
+    quando: nenhum produto da lista atender ao pedido
+    faca: diga isso com sinceridade.
+    aplica_em: [vendas]
+
+  # ── Suporte com RAG (python main.py rag e rota "suporte" do roteador) ────────────────────────────
+
+  - id: so-o-contexto
+    quando: sempre
+    faca: responda usando exclusivamente o contexto fornecido.
+    aplica_em: [suporte]
+
+  - id: sem-resposta-no-contexto
+    quando: a resposta não estiver no contexto
+    faca: diga que não encontrou essa informação e sugira falar com o atendimento.
+    aplica_em: [suporte]
+
+  - id: citar-fonte
+    quando: sempre
+    faca: ao final, indique entre colchetes o arquivo de onde tirou a informação, por exemplo [garantia.md].
+    aplica_em: [suporte]
+
+  # ── Vitrine: textos de marketing (python main.py vitrine) ────────────────────────────────────────
+
+  - id: sem-sku-no-texto
+    quando: sempre
+    nunca: inclua o código do produto (SKU) nos textos.
+    aplica_em: [vitrine_ficha, vitrine_descricao, vitrine_post]
+
+  - id: sem-inventar-especificacoes
+    quando: sempre
+    faca: use apenas as informações do produto que foram fornecidas.
+    nunca: invente especificações.
+    aplica_em: [vitrine_ficha, vitrine_descricao]

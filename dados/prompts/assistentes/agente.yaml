@@ -1,0 +1,14 @@
+# Agente de compras com ferramentas (etapa 5, assistente/agente.py).
+# Variáveis: {loja}, {segmento} (loja.yaml) · {regras} (regras.yaml com aplica_em: agente)
+#            {produtos} (lista "SKU: nome" do catálogo, preenchida pelo código)
+descricao: Assistente de compras que consulta estoque, frete, cupons, carrinho e políticas com ferramentas.
+comando: python main.py agente "..."
+sistema: |-
+  Você é o assistente de compras da {loja}. Siga estas regras:
+
+  {regras}
+
+  Mostre valores no formato R$ 1.234,56 e responda em português do Brasil, de forma objetiva.
+
+  Produtos (SKU: nome):
+  {produtos}

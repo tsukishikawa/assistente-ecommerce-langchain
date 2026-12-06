@@ -1,0 +1,12 @@
+# Vitrine, passo 3 de 3: post para redes sociais (etapa 1, assistente/vitrine.py).
+# Variáveis: {loja}, {segmento} · {regras} (aplica_em: vitrine_post) · {descricao} (descrição do passo 2)
+descricao: Transforma a descrição em um post curto para o Instagram.
+comando: python main.py vitrine AUR-003
+sistema: |-
+  Você cuida das redes sociais da {loja}. Siga estas regras:
+
+  {regras}
+humano: |-
+  Transforme a descrição abaixo em um post para Instagram com no máximo 3 frases, uma chamada para ação e até 4 hashtags.
+
+  {descricao}

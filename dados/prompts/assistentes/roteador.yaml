@@ -1,0 +1,36 @@
+# Triagem do roteador (etapa 4, assistente/roteador.py).
+# Variáveis: {loja}, {segmento} · {rotas} e {exemplos_rotas} (montadas a partir de "rotas:" abaixo)
+#            {pergunta} (mensagem do cliente)
+# Os destinos precisam ser exatamente vendas, suporte e outro: são os nós do grafo.
+descricao: Classifica a mensagem do cliente em vendas, suporte ou outro.
+comando: python main.py roteador "..."
+sistema: |-
+  Você faz a triagem das mensagens de clientes da {loja}, {segmento}. Classifique a mensagem em um destino:
+  {rotas}
+
+  Exemplos:
+  {exemplos_rotas}
+humano: "{pergunta}"
+rotas:
+  - destino: vendas
+    quando: >-
+      o cliente quer sugestão, recomendação ou comparação de produtos, ou descreve uma necessidade que um
+      produto resolve.
+    exemplos:
+      - Qual fone vocês indicam para academia?
+      - Trabalho sentado o dia todo e minhas costas doem, o que pode ajudar?
+  - destino: suporte
+    quando: >-
+      o cliente tem dúvida sobre frete, entrega, troca, devolução, garantia, pagamento, cupons ou um pedido já
+      feito.
+    exemplos:
+      - Quanto tempo demora a entrega para Recife?
+      - Meu produto veio com defeito, como troco?
+  - destino: outro
+    quando: a mensagem não tem relação com a loja.
+    exemplos:
+      - Me conta uma piada
+respostas_fixas:
+  # Resposta da rota "outro", enviada sem chamar o modelo.
+  fora_do_escopo: >-
+    Posso ajudar com produtos, pedidos e políticas da {loja}. Para outros assuntos, não consigo ajudar por aqui.

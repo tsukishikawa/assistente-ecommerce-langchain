@@ -18,27 +18,13 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import Runnable, RunnablePassthrough
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
-from assistente.config import NOME_LOJA, PASTA_POLITICAS
-
-PROMPT_RAG = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            f"Você é o assistente de suporte da {NOME_LOJA}. Responda usando exclusivamente o contexto "
-            "fornecido. Se a resposta não estiver no contexto, diga que não encontrou essa informação e "
-            "sugira falar com o atendimento. Ao final, indique entre colchetes o arquivo de onde tirou a "
-            "informação, por exemplo [garantia.md].",
-        ),
-        ("human", "Pergunta: {pergunta}\n\nContexto:\n{contexto}"),
-    ]
-)
-
+from assistente.config import PASTA_POLITICAS
+from assistente.prompts import carregar_prompts
 
 def carregar_politicas(pasta: Path = PASTA_POLITICAS) -> list[Document]:
     return [
@@ -74,10 +60,13 @@ def formatar_contexto(trechos: list[Document]) -> str:
 
 
 def criar_cadeia_rag(modelo: BaseChatModel, retriever: BaseRetriever) -> Runnable:
-    """Recebe {"pergunta": ...} e devolve {"pergunta", "trechos", "resposta"}."""
+    """Recebe {"pergunta": ...} e devolve {"pergunta", "trechos", "resposta"}.
+
+    O prompt está em dados/prompts/assistentes/suporte.yaml, e as regras em regras.yaml (aplica_em: suporte).
+    """
     gerar_resposta = (
         (lambda x: {"pergunta": x["pergunta"], "contexto": formatar_contexto(x["trechos"])})
-        | PROMPT_RAG
+        | carregar_prompts().template("suporte")
         | modelo
         | StrOutputParser()
     )

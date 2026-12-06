@@ -8,16 +8,17 @@ A partir de um produto do catálogo, três cadeias rodam em sequência:
 
 RunnablePassthrough.assign acrescenta cada resultado ao dicionário de entrada, de modo que a
 cadeia final devolve tudo junto: {"produto", "ficha", "descricao", "post"}.
+
+Os prompts ficam em dados/prompts/assistentes/vitrine_ficha.yaml, vitrine_descricao.yaml e vitrine_post.yaml.
 """
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnablePassthrough
 from pydantic import BaseModel, Field
 
 from assistente.catalogo import buscar_por_sku
-from assistente.config import NOME_LOJA
+from assistente.prompts import carregar_prompts
 
 
 class FichaProduto(BaseModel):
@@ -27,52 +28,6 @@ class FichaProduto(BaseModel):
     publico_alvo: str = Field(description="Quem mais se beneficia do produto, em uma frase")
     beneficios: list[str] = Field(description="De 3 a 5 benefícios concretos, em frases curtas")
     palavras_chave: list[str] = Field(description="De 3 a 6 termos que um cliente digitaria na busca")
-
-
-PROMPT_FICHA = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            f"Você é especialista em marketing de produtos da {NOME_LOJA}, um e-commerce brasileiro. "
-            "Não inclua o código do produto (SKU) nos textos.",
-        ),
-        (
-            "human",
-            "Monte a ficha de marketing deste produto, usando apenas as informações fornecidas:\n"
-            "- titulo_seo: título para buscadores com até 70 caracteres;\n"
-            "- publico_alvo: quem mais se beneficia do produto, em uma frase;\n"
-            "- beneficios: de 3 a 5 benefícios concretos, em frases curtas;\n"
-            "- palavras_chave: de 3 a 6 termos que um cliente digitaria na busca.\n\n"
-            "Produto:\n{produto}",
-        ),
-    ]
-)
-
-PROMPT_DESCRICAO = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            f"Você é redator(a) da {NOME_LOJA}. Escreva em português do Brasil, com tom próximo e direto, "
-            "sem exageros, sem inventar especificações e sem citar o código do produto (SKU).",
-        ),
-        (
-            "human",
-            "Escreva a descrição da página deste produto em até 2 parágrafos curtos.\n\n"
-            "Produto:\n{produto}\n\nFicha de marketing:\n{ficha}",
-        ),
-    ]
-)
-
-PROMPT_POST = ChatPromptTemplate.from_messages(
-    [
-        ("system", f"Você cuida das redes sociais da {NOME_LOJA}."),
-        (
-            "human",
-            "Transforme a descrição abaixo em um post para Instagram com no máximo 3 frases, "
-            "uma chamada para ação e até 4 hashtags.\n\n{descricao}",
-        ),
-    ]
-)
 
 
 def formatar_ficha(ficha: FichaProduto) -> str:
@@ -86,16 +41,17 @@ def formatar_ficha(ficha: FichaProduto) -> str:
 
 
 def criar_cadeia_vitrine(modelo: BaseChatModel) -> Runnable:
-    cadeia_ficha = PROMPT_FICHA | modelo.with_structured_output(FichaProduto)
+    prompts = carregar_prompts()
+    cadeia_ficha = prompts.template("vitrine_ficha") | modelo.with_structured_output(FichaProduto)
 
     cadeia_descricao = (
         (lambda entrada: {"produto": entrada["produto"], "ficha": formatar_ficha(entrada["ficha"])})
-        | PROMPT_DESCRICAO
+        | prompts.template("vitrine_descricao")
         | modelo
         | StrOutputParser()
     )
 
-    cadeia_post = PROMPT_POST | modelo | StrOutputParser()
+    cadeia_post = prompts.template("vitrine_post") | modelo | StrOutputParser()
 
     return (
         RunnablePassthrough.assign(ficha=cadeia_ficha)

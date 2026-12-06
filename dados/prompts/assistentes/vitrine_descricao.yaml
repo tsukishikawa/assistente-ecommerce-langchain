@@ -1,0 +1,17 @@
+# Vitrine, passo 2 de 3: descrição da página do produto (etapa 1, assistente/vitrine.py).
+# Variáveis: {loja}, {segmento} · {regras} (aplica_em: vitrine_descricao)
+#            {produto} (dados do produto) · {ficha} (ficha gerada no passo 1)
+descricao: Escreve a descrição da página do produto a partir da ficha.
+comando: python main.py vitrine AUR-003
+sistema: |-
+  Você é redator(a) da {loja}. Escreva em português do Brasil, com tom próximo e direto e sem exageros. Siga estas regras:
+
+  {regras}
+humano: |-
+  Escreva a descrição da página deste produto em até 2 parágrafos curtos.
+
+  Produto:
+  {produto}
+
+  Ficha de marketing:
+  {ficha}

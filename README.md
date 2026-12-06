@@ -31,6 +31,7 @@ com a API da OpenAI.
   - [Orquestração: cadeia, grafo e agente](#orquestração-cadeia-grafo-e-agente)
   - [Tools: dando ações ao modelo](#tools-dando-ações-ao-modelo)
   - [Memória](#memória)
+  - [Prompts: regras com gatilho, fora do código](#prompts-regras-com-gatilho-fora-do-código)
 - [O que aprendemos testando com um modelo local](#o-que-aprendemos-testando-com-um-modelo-local)
 - [Como executar](#como-executar)
 - [Testes](#testes)
@@ -52,6 +53,7 @@ graph LR
     config["config.py<br/>modelo de chat<br/>e de embeddings"] -.-> etapas
     catalogo[("catalogo.json<br/>12 produtos")] -.-> vitrine & chat & roteador & agente
     politicas[("politicas/*.md<br/>4 documentos")] -.-> rag
+    prompts[("prompts/*.yaml<br/>personas e regras")] -.-> etapas
     rag -->|rota de suporte| roteador
     rag -->|tool consultar_politicas| agente
 ```
@@ -60,7 +62,8 @@ graph LR
   do código recebe um `BaseChatModel` e não sabe qual provedor está por trás, então trocar Ollama por OpenAI
   é só mudar `PROVEDOR_LLM` no `.env`.
 - **`dados/`** guarda a "base de conhecimento" da loja: o catálogo (dados estruturados, com preço, estoque e
-  peso) e as políticas (texto livre em Markdown, sobre frete, trocas, garantia e pagamentos).
+  peso), as políticas (texto livre em Markdown, sobre frete, trocas, garantia e pagamentos) e os
+  **prompts** (personas e regras de comportamento em YAML, carregados por [`prompts.py`](assistente/prompts.py)).
 - As etapas reaproveitam umas às outras: o roteador usa o RAG na rota de suporte, e o agente usa o mesmo
   RAG como ferramenta.
 
@@ -87,8 +90,8 @@ A **LangChain Expression Language** parte de uma ideia simples: quase tudo é um
 à entrada do próximo, como um pipe do terminal:
 
 ```python
-cadeia_post = PROMPT_POST | modelo | StrOutputParser()
-#             dict -> mensagens -> AIMessage -> str
+cadeia_post = prompts.template("vitrine_post") | modelo | StrOutputParser()
+#             dict -> mensagens                   -> AIMessage -> str
 ```
 
 Na [vitrine](assistente/vitrine.py), três cadeias rodam em sequência. Cada uma depende da anterior: a
@@ -258,6 +261,52 @@ por `thread_id`. Duas conversas com `thread_id` diferentes não se misturam. Ant
 `trim_messages` mantém só as 20 mensagens mais recentes, para conversas longas não estourarem a janela de
 contexto. Para ver uma conversa de exemplo, rode `python main.py chat --demo`.
 
+### Prompts: regras com gatilho, fora do código
+
+Os prompts mudam muito mais do que o código: um ajuste de tom, uma regra nova depois de um erro do modelo, um
+exemplo para um caso ambíguo. Por isso eles ficam em [`dados/prompts/`](dados/prompts/LEIAME.md), em YAML, e
+não em strings espalhadas pelos módulos:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `loja.yaml` | Nome e segmento da loja, disponíveis em todo prompt como `{loja}` e `{segmento}` |
+| `regras.yaml` | Regras de comportamento, cada uma com gatilho, ação e onde vale |
+| `assistentes/<id>.yaml` | Persona e template de cada assistente (agente, chat, roteador, vendas, suporte, vitrine) |
+
+Cada regra separa **quando** agir de **o que** fazer, e diz em quais assistentes entra:
+
+```yaml
+- id: consultar-politicas
+  quando: o cliente perguntar sobre trocas, devoluções, garantia, formas de pagamento, entrega ou atendimento
+  faca: chame consultar_politicas, use só o que a ferramenta devolver e cite o arquivo entre colchetes.
+  nunca: responda sobre essas regras de memória.
+  exemplos:
+    - cliente: Quanto fica o mouse para o CEP 01310-100? Posso devolver se não gostar?
+      acao: calcular_frete e consultar_politicas
+  aplica_em: [agente]
+  ferramentas: [consultar_politicas]
+```
+
+No prompt, ela vira `7. Quando o cliente perguntar sobre trocas, ...: chame consultar_politicas, ... Nunca
+responda sobre essas regras de memória. Exemplo: "..." -> calcular_frete e consultar_politicas.` São duas
+decisões diferentes:
+
+- **Se a regra entra no prompt** é decidido pelo código, antes de chamar o modelo, com `aplica_em`, `ativa` e
+  `ferramentas`. A regra acima só aparece quando o agente recebe a ferramenta `consultar_politicas`, ou seja,
+  quando foi criado com o retriever do RAG.
+- **Quando o modelo deve aplicá-la** está no `quando`. Com `sempre`, a regra vale em toda resposta.
+
+O [`prompts.py`](assistente/prompts.py) valida tudo ao carregar, com mensagens que apontam o arquivo e o
+campo: erro de digitação num campo, `id` repetido, regra para um assistente que não existe, regra que depende
+de uma ferramenta que o assistente nunca recebe, variável desconhecida no template (`{lojaa}`) ou variável
+obrigatória esquecida (`{pergunta}`). Assim, um prompt quebrado não chega ao meio de uma conversa. Para
+conferir e inspecionar:
+
+```bash
+python main.py prompts            # valida e lista assistentes e regras, com os gatilhos
+python main.py prompts agente     # mostra o prompt final que o modelo recebe
+```
+
 ## O que aprendemos testando com um modelo local
 
 Os testes com o `qwen3:8b` (8 bilhões de parâmetros, rodando no Ollama) mostraram limitações típicas de
@@ -268,6 +317,7 @@ modelos pequenos em agentes, e como contorná-las:
 | Ao montar um carrinho, o modelo **inventava SKUs** (pedia "fone" e recebia o mouse) | O prompt do agente traz a lista `SKU: nome` dos 12 produtos, sem preços. Preço e estoque continuam vindo só das ferramentas |
 | Em perguntas mistas ("quanto fica? posso devolver?"), o modelo **respondia a política de memória**, inventando prazos | Regra explícita no prompt com um exemplo de pergunta mista e uma checagem final: "cada pergunta teve sua ferramenta?" |
 | O classificador do roteador ignorava as descrições do esquema | As regras e exemplos foram para o prompt, porque no Ollama a saída estruturada só restringe o formato do JSON |
+| A atendente respondia "posso sugerir alguns produtos" em vez de citar o produto que resolvia o problema | A regra `sugerir-produtos` pede o produto pelo nome e proíbe a ajuda genérica (`nunca`). A atendente passou a sugerir o Hub USB-C em 3 de 3 conversas de teste, contra 1 de 2 antes |
 
 Mesmo assim, o modelo pequeno às vezes pula a segunda parte de uma pergunta mista. Modelos maiores (ou o
 modo de raciocínio, desligado em [`config.py`](assistente/config.py) por velocidade) seguem as regras com
@@ -312,11 +362,36 @@ python main.py rag "Meu fone foi roubado, tenho cobertura?"
 python main.py roteador "Trabalho em casa e minhas costas doem, o que vocês recomendam?"
 python main.py agente "Quero o fone bluetooth e a luminária de mesa com o cupom AURORA50 para o CEP 01310-100. Quanto fica? Posso devolver se não gostar?"
 python main.py --debug rag            # mostra cada passo das cadeias
+python main.py prompts agente         # mostra o prompt final do agente (não precisa de modelo)
 ```
 
 O agente lista as ferramentas que chamou antes da resposta, por exemplo
 `🔧 montar_carrinho(itens=[...], cep='01310-100', cupom='AURORA50')`. Se faltar alguma coisa (Ollama
 desligado, modelo não baixado, chave ausente), o programa avisa o que fazer.
+
+### Painel web
+
+```bash
+python servidor.py              # abra http://localhost:8000
+```
+
+Um painel de atendimento com cara de macOS, em rosa e roxo, que se adapta do monitor ao celular (no iPhone
+vira app em tela cheia, com o dock embaixo). O dock abre três apps:
+
+- **Chats.** Conversas no estilo do WhatsApp, respondidas pelo agente da etapa 5, com memória por conversa e
+  as ferramentas usadas embaixo de cada resposta. Dá para escrever como cliente (para testar a IA) ou como
+  atendente, assumir uma conversa e devolvê-la à IA. Ao clicar no cliente, um painel mostra o cadastro e o
+  que ele contou na conversa (nome, CEP, e-mail, telefone, cupom, produtos), lido das mensagens.
+- **Funil de vendas.** Indicadores, conversão por etapa e um quadro com os clientes: arraste um cartão para
+  mudar de etapa. A etapa também avança sozinha quando o cliente cita um produto, um CEP ou quer pagar.
+- **Atendimento.** A equipe humana: status, carga, resolvidos, tempo de primeira resposta, CSAT e vendas,
+  a fila de quem pediu um humano e o detalhe de cada atendente.
+
+O front é HTML, CSS e JavaScript puros em [`web/`](web/), sem build. O [`servidor.py`](servidor.py) usa só
+a biblioteca padrão e expõe `GET /api/status` e `POST /api/chat`. Sem o servidor (abrindo o
+`web/index.html` direto) ou sem o modelo, o painel entra em modo demonstração, com respostas simples. As
+conversas e o funil ficam salvos no navegador. O botão ↻ na barra de menu restaura os dados de exemplo.
+As métricas da equipe humana são fictícias.
 
 ## Testes
 
@@ -337,8 +412,11 @@ Assim os testes rodam em cerca de 1 segundo e sem custo, também no GitHub Actio
 
 ```
 ├── main.py                  # linha de comando
+├── servidor.py              # servidor do painel web (API do chat + arquivos de web/)
+├── web/                     # painel: index.html, estilos.css e js/ (chats, funil, atendimento)
 ├── assistente/
 │   ├── config.py            # provedor (Ollama/OpenAI), modelo, embeddings e caminhos
+│   ├── prompts.py           # carrega e valida dados/prompts/
 │   ├── catalogo.py          # leitura do catálogo
 │   ├── vitrine.py           # 1. cadeias LCEL e saída estruturada
 │   ├── chat.py              # 2. memória
@@ -348,7 +426,8 @@ Assim os testes rodam em cerca de 1 segundo e sem custo, também no GitHub Actio
 │   └── agente.py            # 5. agente
 ├── dados/
 │   ├── catalogo.json        # 12 produtos
-│   └── politicas/*.md       # frete, trocas, garantia, pagamentos
+│   ├── politicas/*.md       # frete, trocas, garantia, pagamentos
+│   └── prompts/             # loja.yaml, regras.yaml e assistentes/*.yaml (veja o LEIAME.md)
 └── tests/
 ```
 
@@ -361,8 +440,9 @@ Assim os testes rodam em cerca de 1 segundo e sem custo, também no GitHub Actio
 - **Busca de produtos por texto.** O `buscar_produtos` procura o termo exato, então "barulho" não encontra o
   Fone Bluetooth Pulse ANC, descrito com "cancelamento ativo de ruído". Indexar o catálogo com embeddings
   resolveria.
-- **Sem avaliação sistemática.** Os testes verificam o fluxo, não a qualidade das respostas do modelo. Um
-  conjunto de perguntas com respostas esperadas, avaliado a cada mudança de prompt, mediria isso.
+- **Sem avaliação sistemática.** Os testes verificam o fluxo e a validade dos prompts, não a qualidade das
+  respostas do modelo. Um conjunto de perguntas com as ferramentas e respostas esperadas, rodado a cada
+  mudança em `dados/prompts/`, mediria se uma regra nova melhorou ou piorou o assistente.
 
 ## Créditos
 

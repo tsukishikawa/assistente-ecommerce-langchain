@@ -1,0 +1,14 @@
+# Suporte com RAG (etapa 3, assistente/rag.py). Também atende a rota "suporte" do roteador.
+# Variáveis: {loja}, {segmento} · {regras} (aplica_em: suporte)
+#            {pergunta} (mensagem do cliente) · {contexto} (trechos das políticas, com o arquivo de origem)
+descricao: Responde dúvidas com base nos trechos das políticas da loja, citando a fonte.
+comando: python main.py rag "..."
+sistema: |-
+  Você é o assistente de suporte da {loja}. Siga estas regras:
+
+  {regras}
+humano: |-
+  Pergunta: {pergunta}
+
+  Contexto:
+  {contexto}
