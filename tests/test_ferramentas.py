@@ -1,7 +1,16 @@
 import pytest
+from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from assistente.catalogo import formatar_reais
-from assistente.ferramentas import aplicar_cupom, buscar_produtos, calcular_frete, consultar_estoque
+from assistente.ferramentas import (
+    aplicar_cupom,
+    buscar_produtos,
+    calcular_frete,
+    consultar_estoque,
+    criar_consultar_politicas,
+    montar_carrinho,
+)
+from assistente.rag import criar_retriever
 
 
 class TestBuscarProdutos:
@@ -86,6 +95,71 @@ class TestAplicarCupom:
 
     def test_cupom_inexistente(self):
         assert "erro" in aplicar_cupom.invoke({"cupom": "GRATIS100", "sku": "AUR-004"})
+
+
+def carrinho(*itens: tuple[str, int], cep: str = "", cupom: str = "") -> dict:
+    return montar_carrinho.invoke(
+        {"itens": [{"sku": sku, "quantidade": quantidade} for sku, quantidade in itens], "cep": cep, "cupom": cupom}
+    )
+
+
+class TestMontarCarrinho:
+    def test_cupom_de_categoria_so_desconta_os_perifericos(self):
+        # 2 mouses (R$ 259,80, Periféricos) + 1 carregador (R$ 189,90, Acessórios): 15% só sobre os mouses
+        resultado = carrinho(("AUR-004", 2), ("AUR-010", 1), cep="01310-100", cupom="perifericos15")
+        assert resultado["subtotal"] == 449.70
+        assert resultado["desconto"] == 38.97
+        assert resultado["frete"]["frete_gratis"] is True
+        assert resultado["total"] == 410.73
+
+    def test_cupom_de_valor_minimo_vale_para_a_soma_dos_itens(self):
+        # Sozinhos, fone (R$ 349,90) e luminária (R$ 159,90) não chegam a R$ 500,00; juntos chegam
+        resultado = carrinho(("AUR-001", 1), ("AUR-008", 1), cupom="AURORA50")
+        assert resultado["subtotal"] == 509.80
+        assert resultado["desconto"] == 50.00
+        assert resultado["total"] == 459.80
+        assert "Não calculado" in resultado["frete"]
+
+    def test_frete_usa_o_peso_total_do_pedido(self):
+        # R$ 289,80 (sem frete grátis) e 1,2 kg (cobrado como 2 kg) para o Sul: 19,90 + 1 kg adicional x 2,50
+        resultado = carrinho(("AUR-004", 1), ("AUR-008", 1), cep="90000-000")
+        assert resultado["frete"]["valor_frete"] == 22.40
+        assert resultado["frete"]["prazo"] == "3 a 5 dias úteis"
+        assert resultado["total"] == 312.20
+
+    def test_soma_quantidades_do_mesmo_sku(self):
+        resultado = carrinho(("AUR-004", 1), ("aur-004", 2))
+        [item] = resultado["itens"]
+        assert item["sku"] == "AUR-004"
+        assert item["quantidade"] == 3
+        assert item["total_item"] == 389.70
+
+    def test_cupom_invalido_nao_impede_o_calculo(self):
+        resultado = carrinho(("AUR-001", 1), cupom="PERIFERICOS15")
+        assert "PERIFERICOS15" in resultado["aviso_cupom"]
+        assert resultado["desconto"] == 0
+        assert resultado["total"] == 349.90
+
+    def test_produto_esgotado_ou_sem_estoque_suficiente(self):
+        resultado = carrinho(("AUR-002", 1), ("AUR-007", 4))
+        assert "esgotado" in resultado["erro"]
+        assert "só 3 unidade(s)" in resultado["erro"]
+
+    @pytest.mark.parametrize(
+        "itens, cep",
+        [([], ""), ([("XYZ-999", 1)], ""), ([("AUR-004", 0)], ""), ([("AUR-004", 1)], "123")],
+    )
+    def test_pedidos_invalidos(self, itens, cep):
+        assert "erro" in carrinho(*itens, cep=cep)
+
+
+def test_consultar_politicas_devolve_trechos_com_a_fonte():
+    consultar_politicas = criar_consultar_politicas(
+        criar_retriever(DeterministicFakeEmbedding(size=64), quantidade_trechos=2)
+    )
+    resultado = consultar_politicas.invoke({"pergunta": "Qual o prazo para devolver?"})
+    assert consultar_politicas.name == "consultar_politicas"
+    assert resultado.count(".md]") == 2
 
 
 def test_formatar_reais():

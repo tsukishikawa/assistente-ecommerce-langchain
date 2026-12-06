@@ -1,4 +1,4 @@
-"""Modelo de chat falso para testar cadeias, grafos e agentes sem chamar a API da OpenAI."""
+"""Modelo de chat falso para testar cadeias, grafos e agentes sem chamar nenhum modelo de verdade (Ollama ou OpenAI)."""
 
 from itertools import count
 

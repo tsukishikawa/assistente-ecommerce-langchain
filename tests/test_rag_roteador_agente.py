@@ -2,7 +2,7 @@ import pytest
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.messages import ToolMessage
 
-from assistente.agente import criar_agente, perguntar_ao_agente
+from assistente.agente import criar_agente, montar_prompt, perguntar_ao_agente
 from assistente.rag import carregar_politicas, criar_cadeia_rag, criar_retriever, dividir_em_trechos
 from assistente.roteador import RESPOSTA_FORA_DO_ESCOPO, criar_roteador
 from tests.falsos import ModeloFalso, chamada_de_ferramenta
@@ -51,7 +51,9 @@ class TestRoteador:
         assert "AUR-011" not in prompt_sistema  # produto esgotado fica de fora
 
     def test_rota_de_suporte_usa_rag_e_devolve_fontes(self, retriever):
-        modelo = ModeloFalso(chamada_de_ferramenta("Rota", destino="suporte"), "O prazo é de 7 dias. [trocas_e_devolucoes.md]")
+        modelo = ModeloFalso(
+            chamada_de_ferramenta("Rota", destino="suporte"), "O prazo é de 7 dias. [trocas_e_devolucoes.md]"
+        )
 
         resultado = criar_roteador(modelo, retriever).invoke({"pergunta": "Posso devolver um produto?"})
 
@@ -92,3 +94,35 @@ class TestAgente:
         _, chamadas = perguntar_ao_agente(criar_agente(modelo), "Quanto fica o mouse com frete?")
 
         assert [c.split("(")[0] for c in chamadas] == ["buscar_produtos", "calcular_frete"]
+
+    def test_monta_carrinho_com_varios_produtos(self):
+        modelo = ModeloFalso(
+            chamada_de_ferramenta(
+                "montar_carrinho",
+                itens=[{"sku": "AUR-001", "quantidade": 1}, {"sku": "AUR-008", "quantidade": 1}],
+                cupom="AURORA50",
+            ),
+            "O pedido fica R$ 459,80.",
+        )
+
+        perguntar_ao_agente(criar_agente(modelo), "Quanto fica o fone e a luminária com o AURORA50?")
+
+        resultado_ferramenta = next(m for m in modelo.recebidas[1] if isinstance(m, ToolMessage))
+        assert '"total": 459.8' in resultado_ferramenta.text
+
+    def test_consulta_politicas_quando_recebe_o_retriever(self, retriever):
+        modelo = ModeloFalso(
+            chamada_de_ferramenta("consultar_politicas", pergunta="Posso devolver?"),
+            "Sim, em até 7 dias. [trocas_e_devolucoes.md]",
+        )
+
+        _, chamadas = perguntar_ao_agente(criar_agente(modelo, retriever=retriever), "Posso devolver?")
+
+        assert chamadas == ["consultar_politicas(pergunta='Posso devolver?')"]
+        resultado_ferramenta = next(m for m in modelo.recebidas[1] if isinstance(m, ToolMessage))
+        assert ".md]" in resultado_ferramenta.text
+        assert "consultar_politicas" in modelo.recebidas[0][0].text  # regra no prompt de sistema
+
+    def test_sem_retriever_o_prompt_nao_cita_consultar_politicas(self):
+        assert "consultar_politicas" not in montar_prompt(com_politicas=False)
+        assert "consultar_politicas" in montar_prompt(com_politicas=True)

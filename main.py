@@ -95,8 +95,9 @@ def executar_roteador(args: argparse.Namespace) -> None:
 
 def executar_agente(args: argparse.Namespace) -> None:
     from assistente.agente import criar_agente, perguntar_ao_agente
+    from assistente.rag import criar_retriever
 
-    agente = criar_agente(config.criar_modelo(temperatura=0))
+    agente = criar_agente(config.criar_modelo(temperatura=0), retriever=criar_retriever(config.criar_embeddings()))
     resposta, chamadas = perguntar_ao_agente(agente, args.pergunta)
     print(f"Pergunta: {args.pergunta}\n")
     if chamadas:
@@ -128,7 +129,9 @@ def criar_parser() -> argparse.ArgumentParser:
     roteador.add_argument("pergunta", nargs="?", default=EXEMPLO_ROTEADOR)
     roteador.set_defaults(funcao=executar_roteador)
 
-    agente = comandos.add_parser("agente", help="5. agente: usa ferramentas de catálogo, frete e cupom")
+    agente = comandos.add_parser(
+        "agente", help="5. agente: usa ferramentas de catálogo, carrinho, frete, cupom e políticas"
+    )
     agente.add_argument("pergunta", nargs="?", default=EXEMPLO_AGENTE)
     agente.set_defaults(funcao=executar_agente)
 
