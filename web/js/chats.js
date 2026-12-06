@@ -105,7 +105,8 @@ function renderizarLista() {
 
 /* ---------- Conversa ---------- */
 
-function renderizarMensagens(cliente) {
+/* perspectiva "loja": o cliente fica à esquerda (Chats). "usuario": quem escreve fica à direita (app Lia). */
+function renderizarMensagens(cliente, { perspectiva = "loja" } = {}) {
   const partes = [];
   let diaAnterior = null;
   cliente.mensagens.forEach((m, i) => {
@@ -118,13 +119,13 @@ function renderizarMensagens(cliente) {
       partes.push(`<div class="msg-sistema ${m.erro ? "msg-sistema--erro" : ""}"><span>${esc(m.texto)} · ${hora(m.ts)}</span></div>`);
       return;
     }
-    const saida = m.de !== "cliente";
+    const saida = perspectiva === "usuario" ? m.de === "cliente" : m.de !== "cliente";
     const anterior = cliente.mensagens[i - 1];
     const proxima = cliente.mensagens[i + 1];
     const mesmoAutor = (a) => a && a.de === m.de && a.autor === m.autor && inicioDoDia(a.ts) === dia;
     const inicioGrupo = !mesmoAutor(anterior);
     const fimGrupo = !mesmoAutor(proxima);
-    const autor = saida && inicioGrupo
+    const autor = perspectiva === "loja" && saida && inicioGrupo
       ? `<span class="balao__autor">${m.de === "ia" ? `${ICONES.ia}Lia · IA` : `${ICONES.pessoa}${esc(autorDaMensagem(m))} · Atendente`}</span>`
       : "";
     const ferramentas = m.ferramentas?.length
@@ -141,7 +142,8 @@ function renderizarMensagens(cliente) {
       </div>`);
   });
   if (estado.digitando.has(cliente.id)) {
-    partes.push('<div class="msg msg--saida msg--cauda msg--inicio"><div class="balao balao--digitando" aria-label="Lia está digitando"><i></i><i></i><i></i></div></div>');
+    const lado = perspectiva === "usuario" ? "msg--entrada" : "msg--saida";
+    partes.push(`<div class="msg ${lado} msg--cauda msg--inicio"><div class="balao balao--digitando" aria-label="Lia está digitando"><i></i><i></i><i></i></div></div>`);
   }
   return partes.join("");
 }

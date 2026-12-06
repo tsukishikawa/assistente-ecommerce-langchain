@@ -1,13 +1,15 @@
 /* Área de trabalho: dock, janela, barra de menu e inicialização do painel. */
 "use strict";
 
-const NOMES_APPS = { chats: "Chats", funil: "Funil de vendas", atendimento: "Atendimento" };
+const NOMES_APPS = { chats: "Chats", funil: "Funil de vendas", atendimento: "Atendimento", lia: "Lia" };
+const ORDEM_APPS = ["chats", "funil", "atendimento", "lia"];
 const appsAbertos = new Set();
 
 function renderizarAppAtual(opcoes) {
   if (estado.app === "chats") renderizarChats(opcoes);
   if (estado.app === "funil") renderizarFunil();
   if (estado.app === "atendimento") renderizarAtendimento();
+  if (estado.app === "lia") renderizarLia(opcoes);
 }
 
 function atualizarDock() {
@@ -61,7 +63,8 @@ function abrirApp(app, { destaque = null } = {}) {
     void janela.offsetWidth; // reinicia a animação
     janela.classList.add("janela--abrindo");
   }
-  atualizarPainel({ rolar: app === "chats" });
+  atualizarPainel({ rolar: app === "chats" || app === "lia" });
+  if (app === "lia" && matchMedia("(hover: hover)").matches) $("#lia-campo").focus();
 }
 
 function fecharJanela() {
@@ -105,6 +108,7 @@ function atualizarStatusIa() {
   const [texto, titulo] = textos[api.estado];
   $(".status-ia__texto", botao).textContent = texto;
   botao.title = titulo;
+  if (estado.app === "lia" && estado.janelaAberta) renderizarLia();
 }
 
 async function reverificarIa() {
@@ -115,7 +119,7 @@ async function reverificarIa() {
 }
 
 function restaurarDemonstracao() {
-  if (!confirm("Restaurar as conversas de demonstração? As mensagens novas e as mudanças no funil serão apagadas.")) return;
+  if (!confirm("Restaurar as conversas de demonstração? As mensagens novas, a conversa com a Lia e as mudanças no funil serão apagadas.")) return;
   try {
     localStorage.removeItem(CHAVE_ARMAZENAMENTO);
   } catch {
@@ -124,6 +128,7 @@ function restaurarDemonstracao() {
   estado.clientes = clientesIniciais();
   estado.ativoId = null;
   estado.digitando.clear();
+  novaConversaLia();
   $("#chats").dataset.vista = "lista";
   $("#chats").dataset.info = "fechado";
   salvar();
@@ -137,6 +142,7 @@ function iniciar() {
   iniciarChats();
   iniciarFunil();
   iniciarAtendimento();
+  iniciarLia();
 
   $("#dock").addEventListener("click", (e) => {
     const item = e.target.closest(".dock__item");
@@ -161,9 +167,9 @@ function iniciar() {
   $("#restaurar").addEventListener("click", restaurarDemonstracao);
 
   document.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && ["1", "2", "3"].includes(e.key)) {
+    if ((e.metaKey || e.ctrlKey) && ["1", "2", "3", "4"].includes(e.key)) {
       e.preventDefault();
-      abrirApp(["chats", "funil", "atendimento"][Number(e.key) - 1]);
+      abrirApp(ORDEM_APPS[Number(e.key) - 1]);
     }
     if (e.key === "Escape" && estado.app === "chats" && $("#chats").dataset.info === "aberto") abrirInfo(false);
   });

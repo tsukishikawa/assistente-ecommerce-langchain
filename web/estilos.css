@@ -255,6 +255,15 @@ button {
 .avatar--pequeno { width: 30px; height: 30px; font-size: 11.5px; }
 .avatar--grande { width: 84px; height: 84px; font-size: 30px; }
 
+.avatar--lia {
+  background: linear-gradient(150deg, #e8559a, #7c3aed 70%, #4c1d95);
+}
+
+.avatar--lia svg {
+  width: 52%;
+  height: 52%;
+}
+
 /* ---------- Mesa e janela ---------- */
 
 .mesa {
@@ -376,6 +385,7 @@ button {
 .app-chats { container-name: chats; }
 .app-funil { container-name: funil; }
 .app-atendimento { container-name: atend; }
+.app-lia { container-name: lia; }
 
 .mesa__vazia {
   position: absolute;
@@ -457,6 +467,7 @@ button {
 .dock__icone--chats { background: linear-gradient(160deg, #b67cf8, #e8559a); }
 .dock__icone--funil { background: linear-gradient(160deg, #a58bff, #6d28d9); }
 .dock__icone--atendimento { background: linear-gradient(160deg, #f681bd, #b62fc7); }
+.dock__icone--lia { background: linear-gradient(160deg, #e8559a, #7c3aed 70%, #4c1d95); }
 
 .dock__rotulo {
   position: absolute;
@@ -1137,6 +1148,10 @@ button {
   font-size: 11px;
 }
 
+.msg--entrada .ferramentas {
+  justify-content: flex-start;
+}
+
 .ferramentas svg {
   width: 10px;
   height: 10px;
@@ -1192,6 +1207,10 @@ button {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.9);
   animation: pontinho 1.2s ease-in-out infinite;
+}
+
+.msg--entrada .balao--digitando i {
+  background: var(--roxo-300);
 }
 
 .balao--digitando i:nth-child(2) { animation-delay: 0.15s; }
@@ -1644,6 +1663,83 @@ button {
     padding: 4px 10px;
     font-size: 12px;
   }
+}
+
+/* ================================================================
+   LIA: conversa direta com o agente
+   ================================================================ */
+
+.lia {
+  position: absolute;
+  inset: 0;
+  padding-bottom: var(--reserva-dock);
+}
+
+.lia__contato:hover {
+  background: none;
+}
+
+.lia__topo .botao-texto {
+  flex: none;
+}
+
+/* No monitor, a conversa fica numa coluna central, como num app de mensagens em tela cheia. */
+.lia__mensagens {
+  padding-left: max(16px, calc((100% - 860px) / 2));
+  padding-right: max(16px, calc((100% - 860px) / 2));
+}
+
+.lia__compositor .compositor__linha {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.lia__boas-vindas {
+  margin: auto;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 8px;
+  text-align: center;
+}
+
+.lia__boas-vindas h3 {
+  margin: 12px 0 0;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.lia__boas-vindas p {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lia__sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.lia__sugestoes button {
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--linha), 0 1px 2px rgba(46, 16, 101, 0.06);
+  color: var(--roxo-700);
+  font-size: 13.5px;
+  text-align: left;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lia__sugestoes button:hover {
+  background: var(--roxo-50);
+  box-shadow: 0 0 0 1px var(--roxo-300);
 }
 
 /* ================================================================
@@ -2681,7 +2777,7 @@ button {
 
   .dock {
     bottom: max(8px, env(safe-area-inset-bottom));
-    gap: 22px;
+    gap: 14px;
     padding: 7px 18px 6px;
     border-radius: 26px;
     background: rgba(255, 255, 255, 0.72);
@@ -2710,6 +2806,10 @@ button {
     opacity: 1;
   }
 
+  .dock__rotulo .so-mac {
+    display: none;
+  }
+
   .dock__item[aria-current="page"] .dock__rotulo {
     color: var(--roxo-700);
     font-weight: 700;
@@ -2719,8 +2819,14 @@ button {
     display: none;
   }
 
-  body[data-foco="conversa"] .dock {
+  body[data-foco="conversa"] .dock,
+  body:has(#lia-campo:focus) .dock {
     transform: translate(-50%, calc(100% + 24px));
+  }
+
+  /* Enquanto escreve para a Lia, o dock sai e o campo desce até o teclado. */
+  .app-lia:has(#lia-campo:focus) {
+    --reserva-dock: 0px;
   }
 
   .busca input,

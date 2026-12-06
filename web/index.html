@@ -138,6 +138,9 @@
 
         <!-- Atendimento -->
         <div class="app app-atendimento" id="app-atendimento" data-app="atendimento" hidden></div>
+
+        <!-- Lia: conversa direta com o agente -->
+        <div class="app app-lia" id="app-lia" data-app="lia" hidden></div>
       </div>
     </section>
 
@@ -160,7 +163,7 @@
       <span class="dock__icone dock__icone--funil" aria-hidden="true">
         <svg viewBox="0 0 48 48"><path d="M9 11h30l-11 13.5V36l-8 4V24.5L9 11Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 17.5h19" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" opacity=".55"/></svg>
       </span>
-      <span class="dock__rotulo">Funil de vendas</span>
+      <span class="dock__rotulo">Funil<span class="so-mac"> de vendas</span></span>
       <span class="dock__ponto" aria-hidden="true"></span>
     </button>
     <button class="dock__item" type="button" data-app="atendimento" aria-label="Atendimento">
@@ -169,6 +172,13 @@
       </span>
       <span class="dock__rotulo">Atendimento</span>
       <span class="dock__badge" id="badge-atendimento" hidden></span>
+      <span class="dock__ponto" aria-hidden="true"></span>
+    </button>
+    <button class="dock__item" type="button" data-app="lia" aria-label="Falar com a Lia">
+      <span class="dock__icone dock__icone--lia" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M22 9c.9 7 3.9 10 11 11-7.1.9-10.1 4-11 11-.9-7-3.9-10.1-11-11 7.1-1 10.1-4 11-11Z" fill="#fff"/><path d="M34.5 28c.5 3.6 2 5.1 5.5 5.5-3.5.5-5 2-5.5 5.5-.5-3.5-2-5-5.5-5.5 3.5-.4 5-1.9 5.5-5.5Z" fill="#fff" opacity=".85"/></svg>
+      </span>
+      <span class="dock__rotulo"><span class="so-mac">Falar com a </span>Lia</span>
       <span class="dock__ponto" aria-hidden="true"></span>
     </button>
   </nav>
@@ -180,6 +190,7 @@
   <script src="js/chats.js" defer></script>
   <script src="js/funil.js" defer></script>
   <script src="js/atendimento.js" defer></script>
+  <script src="js/lia.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>
