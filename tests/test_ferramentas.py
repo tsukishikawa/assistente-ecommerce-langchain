@@ -71,6 +71,27 @@ class TestCalcularFrete:
         assert com_cupom["frete_gratis"] is False
         assert com_cupom["valor_frete"] == 18.90  # 14,90 + 2 kg adicionais x 2,00
 
+    def test_devolve_preco_e_total(self):
+        # O modelo só acerta o total se o preço vier da ferramenta: 129,90 + 14,90 de frete
+        resultado = calcular_frete.invoke({"cep": "01310-100", "sku": "AUR-004"})
+        assert resultado["preco_unitario"] == 129.90
+        assert resultado["subtotal"] == 129.90
+        assert resultado["desconto"] == 0.0
+        assert resultado["total"] == 144.80
+
+    def test_total_com_cupom(self):
+        # 15% de 129,90 = 19,485, arredondado para 19,48: 110,42 de produto + 14,90 de frete
+        resultado = calcular_frete.invoke({"cep": "01310-100", "sku": "AUR-004", "cupom": "PERIFERICOS15"})
+        assert resultado["cupom"] == "PERIFERICOS15"
+        assert resultado["desconto"] == 19.48
+        assert resultado["total"] == 125.32
+
+    def test_cupom_invalido_vira_aviso(self):
+        resultado = calcular_frete.invoke({"cep": "01310-100", "sku": "AUR-004", "cupom": "AURORA50"})
+        assert "500,00" in resultado["aviso_cupom"]
+        assert "cupom" not in resultado
+        assert resultado["total"] == 144.80
+
     @pytest.mark.parametrize("cep", ["123", "01310-10", "abcdefgh"])
     def test_cep_invalido(self, cep):
         assert "erro" in calcular_frete.invoke({"cep": cep, "sku": "AUR-004"})

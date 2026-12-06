@@ -119,13 +119,13 @@ def consultar_estoque(sku: str) -> dict:
 
 @tool
 def calcular_frete(cep: str, sku: str, quantidade: int = 1, cupom: str = "") -> dict:
-    """Calcula o valor e o prazo do frete de um produto para um CEP.
+    """Calcula o frete e o prazo de um produto para um CEP e devolve o preço, o desconto e o total a pagar.
 
     Args:
         cep: CEP de entrega, com ou sem traço (ex.: "01310-100").
         sku: SKU do produto (ex.: "AUR-004").
         quantidade: quantidade de unidades. Padrão: 1.
-        cupom: cupom de desconto, se houver. Ele influencia o frete grátis, que considera o subtotal com desconto.
+        cupom: cupom de desconto, se houver. Ele entra no total e no frete grátis, que considera o subtotal com desconto.
     """
     digitos = re.sub(r"\D", "", cep)
     if len(digitos) != 8:
@@ -137,18 +137,33 @@ def calcular_frete(cep: str, sku: str, quantidade: int = 1, cupom: str = "") -> 
         return {"erro": "A quantidade deve ser pelo menos 1."}
 
     peso_total = produto.peso_kg * quantidade
-    subtotal = produto.preco * quantidade
-    if cupom:
-        desconto, _ = _calcular_desconto(cupom.strip().upper(), [(produto, quantidade)])
-        subtotal -= desconto
-
-    return {
+    subtotal = round(produto.preco * quantidade, 2)
+    # O preço vai no resultado para o modelo não precisar lembrar (ou inventar) o valor do produto.
+    resultado: dict = {
         "cep": f"{digitos[:5]}-{digitos[5:]}",
+        "sku": produto.sku,
         "produto": produto.nome,
         "quantidade": quantidade,
-        "peso_total_kg": round(peso_total, 2),
-        **_calcular_frete(digitos, peso_total, subtotal),
+        "preco_unitario": produto.preco,
+        "subtotal": subtotal,
     }
+
+    desconto = 0.0
+    if cupom:
+        codigo = cupom.strip().upper()
+        desconto, erro = _calcular_desconto(codigo, [(produto, quantidade)])
+        if erro:
+            resultado["aviso_cupom"] = f"{erro} O total foi calculado sem desconto."
+        else:
+            resultado["cupom"] = codigo
+            if codigo == "BEMVINDO10":
+                resultado["observacao_cupom"] = "Válido apenas se esta for a primeira compra do cliente."
+    resultado["desconto"] = round(desconto, 2)
+
+    frete = _calcular_frete(digitos, peso_total, subtotal - desconto)
+    resultado.update(peso_total_kg=round(peso_total, 2), **frete)
+    resultado["total"] = round(subtotal - desconto + frete["valor_frete"], 2)
+    return resultado
 
 
 @tool
