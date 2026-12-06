@@ -1,0 +1,188 @@
+/* Área de trabalho: dock, janela, barra de menu e inicialização do painel. */
+"use strict";
+
+const NOMES_APPS = { chats: "Chats", funil: "Funil de vendas", atendimento: "Atendimento" };
+const appsAbertos = new Set();
+
+function renderizarAppAtual(opcoes) {
+  if (estado.app === "chats") renderizarChats(opcoes);
+  if (estado.app === "funil") renderizarFunil();
+  if (estado.app === "atendimento") renderizarAtendimento();
+}
+
+function atualizarDock() {
+  const naoLidas = estado.clientes.reduce((s, c) => s + c.naoLidas, 0);
+  const fila = estado.clientes.filter((c) => c.modo === "fila").length;
+  const badges = { chats: [$("#badge-chats"), naoLidas], atendimento: [$("#badge-atendimento"), fila] };
+  for (const [elemento, valor] of Object.values(badges)) {
+    elemento.hidden = !valor;
+    elemento.textContent = valor > 99 ? "99+" : valor;
+  }
+  $$(".dock__item").forEach((item) => {
+    const app = item.dataset.app;
+    item.classList.toggle("dock__item--aberto", appsAbertos.has(app));
+    if (app === estado.app && estado.janelaAberta) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  document.title = naoLidas ? `(${naoLidas}) Aurora · Painel de atendimento` : "Aurora · Painel de atendimento";
+}
+
+function atualizarCorpo() {
+  const emConversa = estado.app === "chats" && estado.janelaAberta && $("#chats").dataset.vista === "conversa";
+  document.body.dataset.foco = emConversa ? "conversa" : "";
+}
+
+function atualizarPainel(opcoes) {
+  renderizarAppAtual(opcoes);
+  atualizarDock();
+  atualizarCorpo();
+}
+
+function abrirApp(app, { destaque = null } = {}) {
+  const trocou = app !== estado.app || !estado.janelaAberta;
+  estado.app = app;
+  estado.janelaAberta = true;
+  appsAbertos.add(app);
+  esconderDica();
+
+  if (app === "funil") {
+    estadoFunil.destaque = destaque;
+    if (destaque) estadoFunil.etapaMovel = clientePorId(destaque).etapa;
+  }
+
+  $$(".app").forEach((el) => (el.hidden = el.dataset.app !== app));
+  $("#janela-nome").textContent = NOMES_APPS[app];
+  $("#menu-app").textContent = NOMES_APPS[app];
+
+  const janela = $("#janela");
+  janela.classList.remove("janela--fechada");
+  if (trocou) {
+    janela.classList.remove("janela--abrindo");
+    void janela.offsetWidth; // reinicia a animação
+    janela.classList.add("janela--abrindo");
+  }
+  atualizarPainel({ rolar: app === "chats" });
+}
+
+function fecharJanela() {
+  estado.janelaAberta = false;
+  esconderDica();
+  $("#janela").classList.add("janela--fechada");
+  atualizarDock();
+  atualizarCorpo();
+}
+
+function alternarMaximizar() {
+  estado.maximizada = !estado.maximizada;
+  $("#janela").classList.toggle("janela--max", estado.maximizada);
+}
+
+/* ---------- Barra de menu ---------- */
+
+const FORMATO_MENU = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+const FORMATO_DATA_GRANDE = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+function atualizarRelogio() {
+  const agora = new Date();
+  const h = hora(agora);
+  const dia = FORMATO_MENU.format(agora).replace(/\./g, "").replace(/,/g, "");
+  $("#relogio").textContent = `${dia.charAt(0).toUpperCase()}${dia.slice(1)}  ${h}`;
+  $("#relogio-movel").textContent = h;
+  $("#relogio-grande").textContent = h;
+  $("#data-grande").textContent = FORMATO_DATA_GRANDE.format(agora);
+}
+
+function atualizarStatusIa() {
+  const botao = $("#status-ia");
+  const { api } = estado;
+  botao.dataset.estado = api.estado;
+  const textos = {
+    verificando: ["Verificando a IA…", "Conferindo se o servidor e o modelo estão prontos"],
+    conectada: [`IA conectada · ${api.modelo}`, `As respostas vêm do agente (${api.provedor}, ${api.modelo}). Clique para verificar de novo.`],
+    indisponivel: ["IA indisponível · demonstração", `${api.erro || "O modelo não está pronto."} Clique para verificar de novo.`],
+    demo: ["Modo demonstração", "Servidor não encontrado: rode python servidor.py para conversar com o agente de verdade. Clique para verificar de novo."],
+  };
+  const [texto, titulo] = textos[api.estado];
+  $(".status-ia__texto", botao).textContent = texto;
+  botao.title = titulo;
+}
+
+async function reverificarIa() {
+  estado.api = { estado: "verificando" };
+  atualizarStatusIa();
+  await verificarApi();
+  atualizarStatusIa();
+}
+
+function restaurarDemonstracao() {
+  if (!confirm("Restaurar as conversas de demonstração? As mensagens novas e as mudanças no funil serão apagadas.")) return;
+  try {
+    localStorage.removeItem(CHAVE_ARMAZENAMENTO);
+  } catch {
+    /* nada para apagar */
+  }
+  estado.clientes = clientesIniciais();
+  estado.ativoId = null;
+  estado.digitando.clear();
+  $("#chats").dataset.vista = "lista";
+  $("#chats").dataset.info = "fechado";
+  salvar();
+  atualizarPainel();
+}
+
+/* ---------- Início ---------- */
+
+function iniciar() {
+  estado.clientes = carregarClientes();
+  iniciarChats();
+  iniciarFunil();
+  iniciarAtendimento();
+
+  $("#dock").addEventListener("click", (e) => {
+    const item = e.target.closest(".dock__item");
+    if (!item) return;
+    if (item.dataset.app === estado.app && estado.janelaAberta && matchMedia("(min-width: 761px)").matches) {
+      // Como no macOS: clicar no app que já está na frente não faz nada além de um leve "pulo".
+      item.classList.remove("dock__item--pulo");
+      void item.offsetWidth;
+      item.classList.add("dock__item--pulo");
+      return;
+    }
+    abrirApp(item.dataset.app);
+  });
+
+  $("#janela-fechar").addEventListener("click", fecharJanela);
+  $("#janela-minimizar").addEventListener("click", fecharJanela);
+  $("#janela-maximizar").addEventListener("click", alternarMaximizar);
+  $(".janela__titulo").addEventListener("dblclick", (e) => {
+    if (!e.target.closest("button")) alternarMaximizar();
+  });
+  $("#status-ia").addEventListener("click", reverificarIa);
+  $("#restaurar").addEventListener("click", restaurarDemonstracao);
+
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && ["1", "2", "3"].includes(e.key)) {
+      e.preventDefault();
+      abrirApp(["chats", "funil", "atendimento"][Number(e.key) - 1]);
+    }
+    if (e.key === "Escape" && estado.app === "chats" && $("#chats").dataset.info === "aberto") abrirInfo(false);
+  });
+
+  // Num monitor grande, já abre a conversa mais recente, como um app de mensagens.
+  if (matchMedia("(min-width: 900px)").matches) {
+    estado.ativoId = clientesFiltrados()[0]?.id ?? null;
+    if (estado.ativoId) {
+      clienteAtivo().naoLidas = 0;
+      $("#chats").dataset.vista = "conversa";
+    }
+  }
+  abrirApp("chats");
+  atualizarRelogio();
+  setInterval(atualizarRelogio, 10000);
+  setInterval(() => estado.janelaAberta && estado.app === "chats" && renderizarLista(), 60000);
+
+  atualizarStatusIa();
+  verificarApi().then(atualizarStatusIa);
+}
+
+document.addEventListener("DOMContentLoaded", iniciar);

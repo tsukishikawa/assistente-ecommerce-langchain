@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f6eefc">
+  <title>Aurora · Painel de atendimento</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 22 16 9l7 13' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <div class="papel-de-parede" aria-hidden="true"></div>
+
+  <header class="barra-menu">
+    <div class="barra-menu__esq">
+      <span class="barra-menu__logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 19 12 5l7 14M8.5 13.5h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <strong class="barra-menu__app" id="menu-app">Chats</strong>
+      <span class="barra-menu__item">Arquivo</span>
+      <span class="barra-menu__item">Editar</span>
+      <span class="barra-menu__item">Visualizar</span>
+      <span class="barra-menu__item">Janela</span>
+      <span class="barra-menu__item">Ajuda</span>
+    </div>
+    <time class="barra-menu__hora-movel" id="relogio-movel"></time>
+    <div class="barra-menu__dir">
+      <button class="status-ia" id="status-ia" type="button" data-estado="verificando">
+        <span class="status-ia__ponto" aria-hidden="true"></span>
+        <span class="status-ia__texto">Verificando a IA…</span>
+      </button>
+      <button class="barra-menu__icone" id="restaurar" type="button" title="Restaurar conversas de demonstração" aria-label="Restaurar conversas de demonstração">
+        <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="barra-menu__icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.6a5 5 0 0 1 6.8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
+      </span>
+      <span class="barra-menu__icone barra-menu__bateria" aria-hidden="true">
+        <svg viewBox="0 0 28 24"><rect x="1.5" y="6.5" width="22" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="8.5" width="15" height="7" rx="1.5" fill="currentColor"/><path d="M25.5 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </span>
+      <span class="barra-menu__usuario" title="Camila Rocha · Vendas">
+        <span class="avatar avatar--mini" data-cor="2">CR</span>
+      </span>
+      <time class="barra-menu__hora" id="relogio"></time>
+    </div>
+  </header>
+
+  <main class="mesa">
+    <section class="janela" id="janela" aria-labelledby="janela-nome">
+      <div class="janela__titulo">
+        <div class="semaforo">
+          <button class="semaforo__botao semaforo__botao--fechar" id="janela-fechar" type="button" aria-label="Fechar janela"></button>
+          <button class="semaforo__botao semaforo__botao--minimizar" id="janela-minimizar" type="button" aria-label="Minimizar janela"></button>
+          <button class="semaforo__botao semaforo__botao--maximizar" id="janela-maximizar" type="button" aria-label="Maximizar janela"></button>
+        </div>
+        <h1 class="janela__nome" id="janela-nome">Chats</h1>
+      </div>
+
+      <div class="janela__corpo">
+        <!-- Chats -->
+        <div class="app app-chats" id="app-chats" data-app="chats">
+          <div class="chats" id="chats" data-vista="lista" data-info="fechado">
+            <aside class="lista" aria-label="Conversas">
+              <div class="lista__topo">
+                <div class="lista__barra">
+                  <span class="lista__contagem" id="lista-contagem"></span>
+                  <button class="botao-icone" id="nova-conversa" type="button" title="Nova conversa (simular um cliente)" aria-label="Nova conversa">
+                    <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <h2 class="titulo-grande">Conversas</h2>
+                <label class="busca">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <input id="busca" type="search" placeholder="Buscar" autocomplete="off" aria-label="Buscar conversas">
+                </label>
+                <div class="filtros" id="filtros" role="tablist" aria-label="Filtrar conversas">
+                  <button type="button" role="tab" data-filtro="todas" aria-selected="true">Todas</button>
+                  <button type="button" role="tab" data-filtro="naolidas" aria-selected="false">Não lidas</button>
+                  <button type="button" role="tab" data-filtro="ia" aria-selected="false">IA</button>
+                  <button type="button" role="tab" data-filtro="humano" aria-selected="false">Humano</button>
+                  <button type="button" role="tab" data-filtro="fila" aria-selected="false">Fila</button>
+                </div>
+              </div>
+              <ul class="lista__itens" id="lista-conversas"></ul>
+            </aside>
+
+            <section class="conversa" id="conversa" aria-label="Conversa">
+              <div class="conversa__vazia" id="conversa-vazia">
+                <div class="conversa__vazia-icone" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 18.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H8.5L4 20.5v-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </div>
+                <p>Escolha uma conversa para começar</p>
+                <span>A Lia, a IA da loja, responde os clientes. Você pode assumir qualquer conversa.</span>
+              </div>
+              <header class="conversa__topo">
+                <button class="voltar" id="voltar" type="button" aria-label="Voltar para as conversas">
+                  <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="voltar__contador" id="voltar-contador"></span>
+                </button>
+                <button class="conversa__contato" id="abrir-info" type="button" aria-label="Ver informações do cliente">
+                  <span class="avatar" id="conversa-avatar"></span>
+                  <span class="conversa__texto">
+                    <strong id="conversa-nome"></strong>
+                    <span id="conversa-status"></span>
+                  </span>
+                </button>
+                <div class="conversa__acoes">
+                  <button class="botao-assumir" id="assumir" type="button"></button>
+                  <button class="botao-icone" id="botao-info" type="button" aria-label="Informações do cliente">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></svg>
+                  </button>
+                </div>
+              </header>
+              <div class="mensagens" id="mensagens" aria-live="polite"></div>
+              <form class="compositor" id="compositor" autocomplete="off">
+                <div class="compositor__modo" role="radiogroup" aria-label="Enviar como">
+                  <button type="button" role="radio" data-modo="cliente" aria-checked="true">Simular cliente</button>
+                  <button type="button" role="radio" data-modo="atendente" aria-checked="false">Responder como atendente</button>
+                </div>
+                <div class="compositor__linha">
+                  <button class="botao-icone compositor__mais" type="button" id="sugestao" title="Inserir uma pergunta de exemplo" aria-label="Inserir uma pergunta de exemplo">
+                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                  </button>
+                  <textarea id="campo-mensagem" rows="1" placeholder="Mensagem" aria-label="Mensagem"></textarea>
+                  <button class="compositor__enviar" type="submit" aria-label="Enviar">
+                    <svg viewBox="0 0 24 24"><path d="M12 19V6m0 0-5.5 5.5M12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <aside class="info" id="info" aria-label="Informações do cliente"></aside>
+          </div>
+        </div>
+
+        <!-- Funil de vendas -->
+        <div class="app app-funil" id="app-funil" data-app="funil" hidden></div>
+
+        <!-- Atendimento -->
+        <div class="app app-atendimento" id="app-atendimento" data-app="atendimento" hidden></div>
+      </div>
+    </section>
+
+    <div class="mesa__vazia" id="mesa-vazia" aria-hidden="true">
+      <time id="relogio-grande"></time>
+      <span id="data-grande"></span>
+    </div>
+  </main>
+
+  <nav class="dock" id="dock" aria-label="Aplicativos">
+    <button class="dock__item" type="button" data-app="chats" aria-label="Chats">
+      <span class="dock__icone dock__icone--chats" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M24 10c-9.4 0-17 6.3-17 14 0 4.2 2.2 8 5.8 10.5L11.5 40l7.3-3.3c1.6.4 3.4.6 5.2.6 9.4 0 17-6.3 17-14S33.4 10 24 10Z" fill="#fff"/><circle cx="17" cy="24" r="2.4" fill="#b14bd6"/><circle cx="24" cy="24" r="2.4" fill="#c64fbd"/><circle cx="31" cy="24" r="2.4" fill="#db54a6"/></svg>
+      </span>
+      <span class="dock__rotulo">Chats</span>
+      <span class="dock__badge" id="badge-chats" hidden></span>
+      <span class="dock__ponto" aria-hidden="true"></span>
+    </button>
+    <button class="dock__item" type="button" data-app="funil" aria-label="Funil de vendas">
+      <span class="dock__icone dock__icone--funil" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M9 11h30l-11 13.5V36l-8 4V24.5L9 11Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14.5 17.5h19" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" opacity=".55"/></svg>
+      </span>
+      <span class="dock__rotulo">Funil de vendas</span>
+      <span class="dock__ponto" aria-hidden="true"></span>
+    </button>
+    <button class="dock__item" type="button" data-app="atendimento" aria-label="Atendimento">
+      <span class="dock__icone dock__icone--atendimento" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M11 27v-3a13 13 0 0 1 26 0v3" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><rect x="8.5" y="25" width="8" height="12" rx="3.5" fill="#fff"/><rect x="31.5" y="25" width="8" height="12" rx="3.5" fill="#fff"/><path d="M35.5 37c0 3-3 4.5-8 4.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><rect x="22" y="39.5" width="6" height="4" rx="2" fill="#fff"/></svg>
+      </span>
+      <span class="dock__rotulo">Atendimento</span>
+      <span class="dock__badge" id="badge-atendimento" hidden></span>
+      <span class="dock__ponto" aria-hidden="true"></span>
+    </button>
+  </nav>
+
+  <div class="dica" id="dica" role="tooltip" hidden></div>
+
+  <script src="js/dados.js" defer></script>
+  <script src="js/base.js" defer></script>
+  <script src="js/chats.js" defer></script>
+  <script src="js/funil.js" defer></script>
+  <script src="js/atendimento.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
