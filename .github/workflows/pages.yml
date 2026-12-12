@@ -1,0 +1,40 @@
+name: Painel no GitHub Pages
+
+# Publica a pasta web/ no GitHub Pages. O endereço do backend vem da variável API_URL do repositório
+# (Settings > Secrets and variables > Actions > Variables). Sem ela, o painel abre em modo demonstração.
+on:
+  push:
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    # Só a branch padrão publica (é a única que o ambiente github-pages aceita por padrão).
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aponta o painel para o backend
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          printf 'window.AURORA_CONFIG = { api: "%s" };\n' "$API_URL" > web/config.js
+          cat web/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: publicacao
+        uses: actions/deploy-pages@v4

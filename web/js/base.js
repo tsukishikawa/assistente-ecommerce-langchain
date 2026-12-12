@@ -251,31 +251,66 @@ function conversasDoAtendente(id) {
 
 /* ---------- Servidor ---------- */
 
-async function buscarJson(url, opcoes = {}, tempoMs = 8000) {
+const API_BASE = (window.AURORA_CONFIG?.api || "").replace(/\/+$/, "");
+const API_REMOTA = Boolean(API_BASE);
+const CHAVE_CODIGO = "aurora-codigo";
+
+function codigoSalvo() {
+  try {
+    return localStorage.getItem(CHAVE_CODIGO) || "";
+  } catch {
+    return "";
+  }
+}
+
+function salvarCodigo(codigo) {
+  try {
+    if (codigo) localStorage.setItem(CHAVE_CODIGO, codigo);
+    else localStorage.removeItem(CHAVE_CODIGO);
+  } catch {
+    /* sem armazenamento: o código vale só nesta página */
+  }
+}
+
+function cabecalhosApi(extra = {}) {
+  const codigo = codigoSalvo();
+  return codigo ? { ...extra, "X-Codigo-Acesso": codigo } : extra;
+}
+
+async function buscarJson(caminho, opcoes = {}, tempoMs = 8000) {
   const controle = new AbortController();
   const timer = setTimeout(() => controle.abort(), tempoMs);
   try {
-    const resposta = await fetch(url, { ...opcoes, signal: controle.signal });
+    const resposta = await fetch(API_BASE + caminho, { ...opcoes, signal: controle.signal });
     const dados = await resposta.json().catch(() => ({}));
-    if (!resposta.ok) throw new Error(dados.erro || `Erro ${resposta.status}`);
+    if (!resposta.ok) {
+      const erro = new Error(dados.erro || `Erro ${resposta.status}`);
+      erro.status = resposta.status;
+      throw erro;
+    }
     return dados;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/* Com o servidor acordando, a mensagem vai mesmo assim: o próprio pedido termina de acordá-lo. */
+const iaDisponivel = () => ["conectada", "acordando"].includes(estado.api.estado);
+
 async function verificarApi() {
-  if (location.protocol === "file:") {
+  if (location.protocol === "file:" && !API_REMOTA) {
     estado.api = { estado: "demo" };
     return;
   }
   try {
-    const status = await buscarJson("/api/status", {}, 6000);
-    estado.api = status.pronto
-      ? { estado: "conectada", modelo: status.modelo, provedor: status.provedor }
-      : { estado: "indisponivel", erro: status.erro };
-  } catch {
-    estado.api = { estado: "demo" };
+    const status = await buscarJson("/api/status", { headers: cabecalhosApi() }, 8000);
+    const info = { modelo: status.modelo, provedor: status.provedor };
+    if (!status.pronto) estado.api = { estado: "indisponivel", erro: status.erro };
+    else if (status.exige_codigo && !status.codigo_ok) estado.api = { estado: "codigo", ...info };
+    else estado.api = { estado: "conectada", ...info };
+  } catch (erro) {
+    // Um backend remoto que não respondeu a tempo está, quase sempre, dormindo (plano grátis do Render).
+    estado.api = API_REMOTA && erro.name === "AbortError" ? { estado: "acordando" } : { estado: "demo" };
   }
 }
 
@@ -286,15 +321,30 @@ async function perguntarIa(cliente, texto) {
     .filter((m) => m.de !== "sistema")
     .slice(-20)
     .map((m) => ({ de: m.de === "cliente" ? "cliente" : "loja", texto: m.texto.slice(0, 2000) }));
-  return buscarJson(
+  const resposta = await buscarJson(
     "/api/chat",
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: cabecalhosApi({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessao: cliente.sessao, mensagem: texto, historico }),
     },
     240000,
   );
+  if (estado.api.estado === "acordando") reverificarIa();
+  return resposta;
+}
+
+/* Texto do erro para mostrar na conversa. Um código recusado também reabre o pedido de código. */
+function explicarErroDaIa(erro) {
+  if (erro.status === 401) {
+    salvarCodigo("");
+    estado.api = { ...estado.api, estado: "codigo" };
+    atualizarStatusIa();
+    pedirCodigo();
+    return "o código de acesso não confere";
+  }
+  if (erro.name === "AbortError") return "a resposta demorou demais";
+  return erro.message;
 }
 
 /* Respostas do modo demonstração, usadas quando o servidor ou o modelo não estão disponíveis. */

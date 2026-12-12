@@ -18,10 +18,10 @@ def iniciar():
     """Sobe o servidor numa porta livre com um modelo falso e devolve (url, modelo)."""
     ativos = []
 
-    def _iniciar(*respostas):
+    def _iniciar(*respostas, protecao=None):
         modelo = ModeloFalso(*respostas)
         assistente = servidor.Assistente(lambda: criar_agente(modelo, checkpointer=InMemorySaver()))
-        http = servidor.criar_servidor("127.0.0.1", 0, assistente)
+        http = servidor.criar_servidor("127.0.0.1", 0, assistente, protecao or servidor.Protecao())
         threading.Thread(target=http.serve_forever, daemon=True).start()
         ativos.append(http)
         return f"http://127.0.0.1:{http.server_address[1]}", modelo
@@ -32,14 +32,27 @@ def iniciar():
         http.server_close()
 
 
-def postar(url: str, dados) -> tuple[int, dict]:
+def postar(url: str, dados, cabecalhos: dict | None = None) -> tuple[int, dict]:
     corpo = dados if isinstance(dados, bytes) else json.dumps(dados).encode()
-    pedido = urllib.request.Request(f"{url}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
+    pedido = urllib.request.Request(
+        f"{url}/api/chat", data=corpo, headers={"Content-Type": "application/json", **(cabecalhos or {})}
+    )
     try:
         with urllib.request.urlopen(pedido) as resposta:
             return resposta.status, json.loads(resposta.read())
     except urllib.error.HTTPError as erro:
         return erro.code, json.loads(erro.read())
+
+
+def pedir(url: str, metodo: str = "GET", cabecalhos: dict | None = None):
+    """Faz um pedido e devolve (código, cabeçalhos, corpo em JSON ou None)."""
+    pedido = urllib.request.Request(url, method=metodo, headers=cabecalhos or {})
+    try:
+        with urllib.request.urlopen(pedido) as resposta:
+            corpo = resposta.read()
+            return resposta.status, resposta.headers, json.loads(corpo) if corpo else None
+    except urllib.error.HTTPError as erro:
+        return erro.code, erro.headers, None
 
 
 def test_serve_o_painel(iniciar):
@@ -103,3 +116,71 @@ def test_erro_do_modelo_vira_502(iniciar):
     url, _ = iniciar()  # modelo sem respostas: falha ao ser chamado
     codigo, dados = postar(url, {"sessao": "s1", "mensagem": "Oi"})
     assert codigo == 502 and dados["erro"].startswith("O modelo não respondeu")
+
+
+PAGES = "https://usuario.github.io"
+MENSAGEM = {"sessao": "s1", "mensagem": "Oi"}
+
+
+class TestProtecao:
+    def test_codigo_de_acesso(self, iniciar):
+        url, _ = iniciar("R1", protecao=servidor.Protecao(codigo="segredo"))
+        assert postar(url, MENSAGEM)[0] == 401
+        assert postar(url, MENSAGEM, {"X-Codigo-Acesso": "errado"})[0] == 401
+        assert postar(url, MENSAGEM, {"X-Codigo-Acesso": "segredo"}) == (200, {"resposta": "R1", "ferramentas": []})
+
+    def test_status_diz_se_o_codigo_confere(self, iniciar, monkeypatch):
+        monkeypatch.setattr(servidor.config, "verificar_configuracao", lambda: None)
+        url, _ = iniciar(protecao=servidor.Protecao(codigo="segredo"))
+        _, _, sem = pedir(f"{url}/api/status")
+        _, _, com = pedir(f"{url}/api/status", cabecalhos={"X-Codigo-Acesso": "segredo"})
+        assert sem["exige_codigo"] and not sem["codigo_ok"]
+        assert com["codigo_ok"]
+
+    def test_cors_so_para_origens_permitidas(self, iniciar):
+        url, _ = iniciar("R1", protecao=servidor.Protecao(origens=frozenset({PAGES})))
+        preflight = {"Origin": PAGES, "Access-Control-Request-Method": "POST"}
+        codigo, cabecalhos, _ = pedir(f"{url}/api/chat", "OPTIONS", preflight)
+        assert codigo == 204
+        assert cabecalhos["Access-Control-Allow-Origin"] == PAGES
+        assert "X-Codigo-Acesso" in cabecalhos["Access-Control-Allow-Headers"]
+
+        codigo, cabecalhos, _ = pedir(f"{url}/api/chat", "OPTIONS", {**preflight, "Origin": "https://outro.site"})
+        assert codigo == 403 and "Access-Control-Allow-Origin" not in cabecalhos
+
+        _, cabecalhos, _ = pedir(f"{url}/api/status", cabecalhos={"Origin": PAGES})
+        assert cabecalhos["Access-Control-Allow-Origin"] == PAGES
+
+    def test_limite_por_minuto(self, iniciar):
+        url, _ = iniciar("R1", "R2", protecao=servidor.Protecao(limite_por_minuto=2))
+        assert postar(url, MENSAGEM)[0] == 200
+        assert postar(url, MENSAGEM)[0] == 200
+        codigo, dados = postar(url, MENSAGEM)
+        assert codigo == 429 and "minuto" in dados["erro"]
+
+
+class TestLimitador:
+    def test_janela_de_um_minuto_por_ip(self):
+        agora = [0.0]
+        limitador = servidor.Limitador(por_minuto=2, por_dia=100, relogio=lambda: agora[0])
+        assert limitador.permitir("a") is None and limitador.permitir("a") is None
+        assert limitador.permitir("a")  # terceira no mesmo minuto
+        assert limitador.permitir("b") is None  # outro IP tem a sua cota
+        agora[0] = 60.0
+        assert limitador.permitir("a") is None
+
+    def test_limite_do_dia_soma_todos(self):
+        limitador = servidor.Limitador(por_minuto=10, por_dia=2)
+        assert limitador.permitir("a") is None and limitador.permitir("b") is None
+        assert "hoje" in limitador.permitir("c")
+
+
+def test_protecao_le_o_ambiente(monkeypatch):
+    monkeypatch.setenv("CODIGO_ACESSO", " segredo ")
+    monkeypatch.setenv("ORIGENS_PERMITIDAS", "https://a.github.io/, https://b.com")
+    monkeypatch.setenv("LIMITE_POR_MINUTO", "5")
+    monkeypatch.delenv("LIMITE_POR_DIA", raising=False)
+    protecao = servidor.Protecao.do_ambiente()
+    assert protecao.codigo == "segredo"
+    assert protecao.origens == {"https://a.github.io", "https://b.com"}
+    assert (protecao.limite_por_minuto, protecao.limite_por_dia) == (5, 300)

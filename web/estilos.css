@@ -221,6 +221,12 @@ button {
   box-shadow: 0 0 0 3px rgba(232, 85, 154, 0.18);
 }
 
+.status-ia[data-estado="acordando"] .status-ia__ponto {
+  background: var(--roxo-500);
+  animation: piscar 1s ease-in-out infinite;
+}
+
+.status-ia[data-estado="codigo"] .status-ia__ponto,
 .status-ia[data-estado="indisponivel"] .status-ia__ponto {
   background: #d97706;
   box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18);
@@ -2837,6 +2843,91 @@ button {
   .titulo-grande {
     font-size: 30px;
   }
+}
+
+/* ---------- Pedido do código de acesso ---------- */
+
+.dialogo {
+  width: min(400px, calc(100% - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--superficie-2);
+  color: var(--texto);
+  box-shadow: 0 30px 80px -20px rgba(46, 16, 101, 0.5);
+}
+
+.dialogo[open] {
+  animation: subir 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.08);
+}
+
+.dialogo::backdrop {
+  background: rgba(46, 16, 101, 0.25);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.dialogo form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 24px 18px;
+  text-align: center;
+}
+
+.dialogo h2 {
+  margin: 6px 0 0;
+  font-size: 19px;
+}
+
+.dialogo p {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.dialogo input {
+  width: 100%;
+  height: 42px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  outline: none;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+
+.dialogo input:focus {
+  border-color: var(--roxo-300);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.dialogo .dialogo__erro {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.dialogo__acoes {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.dialogo__acoes .botao-pilula {
+  padding: 8px 22px;
+  font-size: 14px;
+}
+
+.dialogo__acoes .botao-pilula:disabled {
+  opacity: 0.6;
 }
 
 /* ---------- Animações ---------- */

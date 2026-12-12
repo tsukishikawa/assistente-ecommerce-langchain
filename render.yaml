@@ -1,0 +1,26 @@
+# Backend do painel (servidor.py) no Render, plano gratuito.
+# No Render: New > Blueprint > escolha este repositório. Ele pede os valores marcados com sync: false.
+# O plano gratuito dorme após 15 minutos sem uso; o painel mostra "Acordando o servidor…" enquanto ele volta.
+services:
+  - type: web
+    name: aurora-painel-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python servidor.py --host 0.0.0.0
+    healthCheckPath: /api/status
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: PROVEDOR_LLM
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false # sua chave da OpenAI
+      - key: CODIGO_ACESSO
+        sync: false # o código que o painel vai pedir; compartilhe só com quem pode usar
+      - key: ORIGENS_PERMITIDAS
+        value: https://tsukishikawa.github.io
+      - key: LIMITE_POR_MINUTO
+        value: "10"
+      - key: LIMITE_POR_DIA
+        value: "300"

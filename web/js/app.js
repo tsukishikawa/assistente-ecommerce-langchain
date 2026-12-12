@@ -103,7 +103,11 @@ function atualizarStatusIa() {
     verificando: ["Verificando a IA…", "Conferindo se o servidor e o modelo estão prontos"],
     conectada: [`IA conectada · ${api.modelo}`, `As respostas vêm do agente (${api.provedor}, ${api.modelo}). Clique para verificar de novo.`],
     indisponivel: ["IA indisponível · demonstração", `${api.erro || "O modelo não está pronto."} Clique para verificar de novo.`],
-    demo: ["Modo demonstração", "Servidor não encontrado: rode python servidor.py para conversar com o agente de verdade. Clique para verificar de novo."],
+    demo: ["Modo demonstração", API_REMOTA
+      ? "O servidor do agente não respondeu. Clique para tentar de novo."
+      : "Servidor não encontrado: rode python servidor.py para conversar com o agente de verdade. Clique para verificar de novo."],
+    acordando: ["Acordando o servidor…", "O servidor gratuito dorme quando ninguém usa e leva até um minuto para acordar. Pode mandar mensagem: ela espera."],
+    codigo: ["Digite o código de acesso", "O agente é protegido por um código. Clique para digitá-lo; até lá, as respostas são de demonstração."],
   };
   const [texto, titulo] = textos[api.estado];
   $(".status-ia__texto", botao).textContent = texto;
@@ -111,11 +115,60 @@ function atualizarStatusIa() {
   if (estado.app === "lia" && estado.janelaAberta) renderizarLia();
 }
 
-async function reverificarIa() {
-  estado.api = { estado: "verificando" };
+const MAXIMO_TENTATIVAS_ACORDAR = 15;
+let tentativasAcordar = 0;
+let verificando = false;
+
+/* Confere o servidor de novo. Se ele estiver acordando, continua conferindo a cada poucos segundos. */
+async function reverificarIa({ silencioso = false } = {}) {
+  if (verificando) return;
+  verificando = true;
+  if (!silencioso) {
+    estado.api = { estado: "verificando" };
+    atualizarStatusIa();
+  }
+  try {
+    await verificarApi();
+  } finally {
+    verificando = false;
+  }
+  if (estado.api.estado === "acordando") {
+    if (++tentativasAcordar <= MAXIMO_TENTATIVAS_ACORDAR) setTimeout(() => reverificarIa({ silencioso: true }), 4000);
+    else estado.api = { estado: "demo" };
+  } else {
+    tentativasAcordar = 0;
+  }
   atualizarStatusIa();
-  await verificarApi();
-  atualizarStatusIa();
+}
+
+/* ---------- Código de acesso ---------- */
+
+function pedirCodigo() {
+  const dialogo = $("#dialogo-codigo");
+  if (dialogo.open) return;
+  $("#erro-codigo").hidden = true;
+  $("#campo-codigo").value = "";
+  dialogo.showModal();
+}
+
+async function enviarCodigo(e) {
+  e.preventDefault();
+  const codigo = $("#campo-codigo").value.trim();
+  if (!codigo) return;
+  const botao = $("#entrar-codigo");
+  botao.disabled = true;
+  botao.textContent = "Conferindo…";
+  salvarCodigo(codigo);
+  await reverificarIa({ silencioso: true });
+  botao.disabled = false;
+  botao.textContent = "Entrar";
+  if (estado.api.estado === "codigo") {
+    salvarCodigo("");
+    $("#erro-codigo").hidden = false;
+    $("#campo-codigo").select();
+  } else {
+    $("#dialogo-codigo").close();
+  }
 }
 
 function restaurarDemonstracao() {
@@ -163,7 +216,9 @@ function iniciar() {
   $(".janela__titulo").addEventListener("dblclick", (e) => {
     if (!e.target.closest("button")) alternarMaximizar();
   });
-  $("#status-ia").addEventListener("click", reverificarIa);
+  $("#status-ia").addEventListener("click", () => (estado.api.estado === "codigo" ? pedirCodigo() : reverificarIa()));
+  $("#form-codigo").addEventListener("submit", enviarCodigo);
+  $("#codigo-depois").addEventListener("click", () => $("#dialogo-codigo").close());
   $("#restaurar").addEventListener("click", restaurarDemonstracao);
 
   document.addEventListener("keydown", (e) => {
@@ -188,7 +243,7 @@ function iniciar() {
   setInterval(() => estado.janelaAberta && estado.app === "chats" && renderizarLista(), 60000);
 
   atualizarStatusIa();
-  verificarApi().then(atualizarStatusIa);
+  reverificarIa().then(() => estado.api.estado === "codigo" && pedirCodigo());
 }
 
 document.addEventListener("DOMContentLoaded", iniciar);

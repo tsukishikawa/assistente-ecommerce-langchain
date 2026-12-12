@@ -376,7 +376,7 @@ python servidor.py              # abra http://localhost:8000
 ```
 
 Um painel de atendimento com cara de macOS, em rosa e roxo, que se adapta do monitor ao celular (no iPhone
-vira app em tela cheia, com o dock embaixo). O dock abre três apps:
+vira app em tela cheia, com o dock embaixo). O dock abre quatro apps:
 
 - **Chats.** Conversas no estilo do WhatsApp, respondidas pelo agente da etapa 5, com memória por conversa e
   as ferramentas usadas embaixo de cada resposta. Dá para escrever como cliente (para testar a IA) ou como
@@ -386,12 +386,41 @@ vira app em tela cheia, com o dock embaixo). O dock abre três apps:
   mudar de etapa. A etapa também avança sozinha quando o cliente cita um produto, um CEP ou quer pagar.
 - **Atendimento.** A equipe humana: status, carga, resolvidos, tempo de primeira resposta, CSAT e vendas,
   a fila de quem pediu um humano e o detalhe de cada atendente.
+- **Lia.** Uma conversa direta com o agente, para a equipe tirar dúvidas e testar respostas, com sugestões
+  de perguntas e as ferramentas usadas em cada resposta.
 
 O front é HTML, CSS e JavaScript puros em [`web/`](web/), sem build. O [`servidor.py`](servidor.py) usa só
 a biblioteca padrão e expõe `GET /api/status` e `POST /api/chat`. Sem o servidor (abrindo o
 `web/index.html` direto) ou sem o modelo, o painel entra em modo demonstração, com respostas simples. As
 conversas e o funil ficam salvos no navegador. O botão ↻ na barra de menu restaura os dados de exemplo.
 As métricas da equipe humana são fictícias.
+
+#### Publicando: painel no GitHub Pages, agente no Render
+
+O GitHub Pages só hospeda arquivos estáticos, então o painel fica lá e o `servidor.py` roda no
+[Render](https://render.com) (plano gratuito), usando a OpenAI. O Ollama não roda em hospedagem gratuita.
+
+1. **Backend.** No Render, crie um *Blueprint* a partir deste repositório: ele lê o
+   [`render.yaml`](render.yaml) e pede a `OPENAI_API_KEY` e um `CODIGO_ACESSO`, à sua escolha. Anote o
+   endereço do serviço, por exemplo `https://aurora-painel-api.onrender.com`.
+2. **Painel.** Em *Settings > Pages*, escolha *GitHub Actions* como fonte. Em *Settings > Secrets and
+   variables > Actions > Variables*, crie `API_URL` com o endereço do passo 1. O workflow
+   [`pages.yml`](.github/workflows/pages.yml) publica a pasta `web/` a cada push na branch padrão.
+3. **Uso.** O painel pede o código de acesso uma vez e o guarda no navegador. Sem o código, funciona em
+   modo demonstração.
+
+O servidor se protege com as variáveis de ambiente abaixo. Assim, quem não tem o código não gasta a sua
+chave, e mesmo quem tem não passa dos limites:
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `CODIGO_ACESSO` | código exigido em `/api/chat` | vazio (sem código, uso local) |
+| `ORIGENS_PERMITIDAS` | sites que podem chamar a API (CORS), separados por vírgula | nenhum |
+| `LIMITE_POR_MINUTO` | mensagens por minuto de cada IP | 10 |
+| `LIMITE_POR_DIA` | mensagens por dia, somando todo mundo | 300 |
+
+No plano gratuito, o Render desliga o servidor depois de 15 minutos sem uso. A primeira mensagem depois
+disso leva até um minuto, e o painel mostra "Acordando o servidor…" enquanto isso.
 
 ## Testes
 

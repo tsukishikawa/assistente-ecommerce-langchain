@@ -41,6 +41,9 @@ function statusLia() {
   const { api } = estado;
   if (api.estado === "conectada") return `Agente da Loja Aurora · ${api.modelo}`;
   if (api.estado === "verificando") return "Conectando ao agente…";
+  if (api.estado === "acordando") return "Acordando o servidor… a primeira resposta pode levar um minuto";
+  if (api.estado === "codigo") return "Modo demonstração · digite o código de acesso para falar com o agente";
+  if (API_REMOTA) return "Modo demonstração · o servidor do agente não respondeu";
   return "Modo demonstração · rode python servidor.py para falar com o agente";
 }
 
@@ -80,7 +83,7 @@ async function perguntarLia(texto) {
   salvarLia();
   renderizarLia({ rolar: true });
   try {
-    if (estado.api.estado === "conectada") {
+    if (iaDisponivel()) {
       const { resposta, ferramentas } = await perguntarIa(conversa, texto);
       conversa.mensagens.push({ de: "ia", texto: resposta, ferramentas, ts: Date.now() });
     } else {
@@ -88,7 +91,7 @@ async function perguntarLia(texto) {
       conversa.mensagens.push({ de: "ia", texto: respostaDemo(conversa, texto), demo: true, ts: Date.now() });
     }
   } catch (erro) {
-    conversa.mensagens.push({ de: "sistema", texto: `A Lia não respondeu: ${mensagemDeErro(erro)}`, erro: true, ts: Date.now() });
+    conversa.mensagens.push({ de: "sistema", texto: `A Lia não respondeu: ${explicarErroDaIa(erro)}`, erro: true, ts: Date.now() });
   } finally {
     estado.digitando.delete(ID_LIA);
     salvarLia();

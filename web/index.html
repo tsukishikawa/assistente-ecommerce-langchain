@@ -185,6 +185,24 @@
 
   <div class="dica" id="dica" role="tooltip" hidden></div>
 
+  <dialog class="dialogo" id="dialogo-codigo" aria-labelledby="dialogo-codigo-titulo">
+    <form id="form-codigo" autocomplete="off">
+      <span class="avatar avatar--lia" aria-hidden="true">
+        <svg viewBox="0 0 16 16"><path d="M8 1.5c.4 2.9 1.6 4.1 4.5 4.5-2.9.4-4.1 1.6-4.5 4.5-.4-2.9-1.6-4.1-4.5-4.5 2.9-.4 4.1-1.6 4.5-4.5Z M12.5 10c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2Z" fill="currentColor"/></svg>
+      </span>
+      <h2 id="dialogo-codigo-titulo">Código de acesso</h2>
+      <p>Este painel conversa com o agente de verdade, que usa uma chave de API paga. Digite o código que você
+        recebeu para liberar as respostas. Sem ele, o painel funciona em modo demonstração.</p>
+      <input id="campo-codigo" type="password" placeholder="Código" aria-label="Código de acesso" required>
+      <p class="dialogo__erro" id="erro-codigo" role="alert" hidden>Código incorreto. Confira e tente de novo.</p>
+      <div class="dialogo__acoes">
+        <button class="botao-texto" type="button" id="codigo-depois">Agora não</button>
+        <button class="botao-pilula" type="submit" id="entrar-codigo">Entrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js" defer></script>
   <script src="js/dados.js" defer></script>
   <script src="js/base.js" defer></script>
   <script src="js/chats.js" defer></script>

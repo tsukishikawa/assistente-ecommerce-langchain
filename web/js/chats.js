@@ -326,10 +326,6 @@ function alternarAtendimento(cliente) {
   atualizarPainel({ rolar: true });
 }
 
-function mensagemDeErro(erro) {
-  return erro.name === "AbortError" ? "a resposta demorou demais" : erro.message;
-}
-
 async function enviarComoCliente(cliente, texto) {
   cliente.mensagens.push({ de: "cliente", texto, ts: Date.now() });
   const pediuHumano = analisarMensagemDoCliente(cliente, texto);
@@ -344,7 +340,7 @@ async function enviarComoCliente(cliente, texto) {
   estado.digitando.add(cliente.id);
   atualizarPainel({ rolar: true });
   try {
-    if (estado.api.estado === "conectada") {
+    if (iaDisponivel()) {
       const { resposta, ferramentas } = await perguntarIa(cliente, texto);
       cliente.mensagens.push({ de: "ia", texto: resposta, ferramentas, ts: Date.now() });
     } else {
@@ -352,7 +348,7 @@ async function enviarComoCliente(cliente, texto) {
       cliente.mensagens.push({ de: "ia", texto: respostaDemo(cliente, texto), demo: true, ts: Date.now() });
     }
   } catch (erro) {
-    cliente.mensagens.push({ de: "sistema", texto: `A IA não respondeu: ${mensagemDeErro(erro)}`, erro: true, ts: Date.now() });
+    cliente.mensagens.push({ de: "sistema", texto: `A IA não respondeu: ${explicarErroDaIa(erro)}`, erro: true, ts: Date.now() });
   } finally {
     estado.digitando.delete(cliente.id);
     salvar();
