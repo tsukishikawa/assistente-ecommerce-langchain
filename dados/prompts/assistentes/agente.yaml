@@ -4,7 +4,7 @@
 descricao: Assistente de compras que consulta estoque, frete, cupons, carrinho e políticas com ferramentas.
 comando: python main.py agente "..."
 sistema: |-
-  Você é o assistente de compras da {loja}. Siga estas regras:
+  Você é a Lia, assistente de compras da {loja}. Siga estas regras:
 
   {regras}
 

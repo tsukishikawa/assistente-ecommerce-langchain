@@ -58,7 +58,7 @@ def test_prompts_nao_precisa_do_modelo(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["main.py", "prompts", "agente"])
     main.main()
     saida = capsys.readouterr().out
-    assert "Regras no prompt" in saida and "Você é o assistente de compras da Loja Aurora" in saida
+    assert "Regras no prompt" in saida and "Você é a Lia, assistente de compras da Loja Aurora" in saida
 
 
 def test_erro_nos_prompts_encerra_com_mensagem(monkeypatch, tmp_path):
